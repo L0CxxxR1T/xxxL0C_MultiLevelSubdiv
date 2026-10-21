@@ -1,7 +1,7 @@
-"""自動更新(編集モードを抜けたときの再生成)。
+"""自動更新(編集モード・ウェイトペイントを抜けたときの再生成)。
 
 設計方針:
-- 再生成のきっかけは「編集モードを抜けた」と「設定プロパティの変更」の2つだけ。
+- 再生成のきっかけは「編集モードかウェイトペイントを抜けた」と「設定プロパティの変更」だけ。
   depsgraph のジオメトリ更新には反応しない。反応させると、再生成やシグネチャ計算の
   一時オブジェクトが誘発する更新でまた dirty になり、Cycles のレンダープレビューが
   延々と描き直され続ける。
@@ -31,8 +31,10 @@ from .properties import sync_node_inputs
 
 _dirty_object_names = set()
 _forced_object_names = set()
-# 編集モード中の対象。抜けたのを検知した時点で再生成待ちへ回す
+# 編集モード・ウェイトペイント中の対象。抜けたのを検知した時点で再生成待ちへ回す
 _editing_object_names = set()
+# 抜けたときに作り直すモード。ウェイトペイントは頂点グループの重みを結果へ反映するため
+_WATCHED_MODES = ('EDIT', 'WEIGHT_PAINT')
 # 編集モード中に設定が変わって強制再生成を見送った分
 _deferred_forced_names = set()
 _regen_in_progress = set()
@@ -103,11 +105,22 @@ def _attribute_hash(attr):
     return hash(values.tobytes())
 
 
+def _vertex_group_hash(obj, mesh):
+    """頂点グループの名前と重みのハッシュを返す。重みは mesh.attributes に出てこない。"""
+    if not obj.vertex_groups:
+        return None
+    names = tuple(group.name for group in obj.vertex_groups)
+    weights = tuple(
+        (vert.index, item.group, item.weight) for vert in mesh.vertices for item in vert.groups
+    )
+    return hash((names, weights))
+
+
 def _mesh_signature(obj):
     """ビルドの入力メッシュの内容を表す軽量なシグネチャを返す。
 
     座標・トポロジーに加え、ユーザーが編集できる属性(subdivision_level、シャープ辺・
-    フラット面、クリース、UV など)の中身をすべて見る。座標とレベルだけだと、
+    フラット面、クリース、UV など)と頂点グループの重みをすべて見る。座標とレベルだけだと、
     Mark Sharp などを変えて編集モードを抜けても「変わっていない」扱いになり、
     結果に反映されなかった。ヘルパー側の差し替えでは入力が変わらないため、
     自分の書き戻しによる再実行をここで止められる。
@@ -125,6 +138,7 @@ def _mesh_signature(obj):
             if attr.name.startswith(".") and attr.name not in _SIGNATURE_INTERNAL_ATTRIBUTES:
                 continue
             parts.append((attr.name, attr.domain, attr.data_type, len(attr.data), _attribute_hash(attr)))
+        parts.append(_vertex_group_hash(obj, mesh))
         return tuple(parts)
     finally:
         if upstream is not None:
@@ -215,14 +229,14 @@ def _check_for_duplicates():
 
 
 def _track_edit_mode():
-    """編集モードの出入りを見張り、抜けた対象を再生成待ちにする。
+    """編集モード・ウェイトペイントの出入りを見張り、抜けた対象を再生成待ちにする。
 
     編集プレビューが無効なオブジェクトは display 側の遷移検出に乗らないため、
     ここでは Object.mode を直接見る。メッシュが変わったかどうかは
     _process_dirty_objects のシグネチャ比較で判定する。
     """
     for obj in _enabled_objects():
-        if obj.mode == 'EDIT':
+        if obj.mode in _WATCHED_MODES:
             _editing_object_names.add(obj.name)
 
     exited = False
@@ -232,7 +246,7 @@ def _track_edit_mode():
             _editing_object_names.discard(name)
             _deferred_forced_names.discard(name)
             continue
-        if obj.mode == 'EDIT':
+        if obj.mode in _WATCHED_MODES:
             continue
         _editing_object_names.discard(name)
         _dirty_object_names.add(name)

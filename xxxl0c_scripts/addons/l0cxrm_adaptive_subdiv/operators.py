@@ -51,6 +51,13 @@ def apply_build_result(context, src_obj, settings, result):
     for mat in src_obj.data.materials:
         helper.data.materials.append(mat)
 
+    # bmesh を経由した結果メッシュには、重みは残るが頂点グループの名前が残らない。
+    # 名前が無いとモディファイアの適用時に元オブジェクトの頂点グループへ書き戻されないので、
+    # 元と同じ順(重みが指す番号の順)で付け直す
+    if not helper.vertex_groups:
+        for group in src_obj.vertex_groups:
+            helper.vertex_groups.new(name=group.name)
+
     # 編集モードのプレビューで同じ細分化グループを使うため、表示用モディファイアへ渡す
     display.ensure_display_modifier(src_obj, helper, settings.node_group)
 

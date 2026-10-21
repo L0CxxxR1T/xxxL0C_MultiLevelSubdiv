@@ -9,7 +9,7 @@ Pythonラッパー参照を(直接操作していない要素も含めて)無効
 使用する直前に毎回 ensure_lookup_table() してから引き直す方式にしている。
 """
 
-from collections import defaultdict
+from collections import Counter, defaultdict
 
 import bmesh
 import bpy
@@ -77,10 +77,12 @@ class BuildResult:
 
 
 class _BoundaryLoop:
-    __slots__ = ("level", "vert_indices", "edge_indices", "centroid", "src_faces", "closed")
+    __slots__ = (
+        "level", "vert_indices", "edge_indices", "centroid", "src_faces", "closed", "cage_edges",
+    )
 
     def __init__(self, level, vert_indices, edge_indices, centroid, src_faces=frozenset(),
-                 closed=True):
+                 closed=True, cage_edges=None):
         self.level = level
         self.vert_indices = vert_indices
         self.edge_indices = edge_indices
@@ -89,6 +91,8 @@ class _BoundaryLoop:
         self.src_faces = src_faces
         # False は両端がメッシュの開いた縁に届く線(グリッドを横切る境界など)
         self.closed = closed
+        # edge_indices の各エッジが乗っているケージ辺のindex(不明は -1)
+        self.cage_edges = cage_edges if cage_edges is not None else [-1] * len(edge_indices)
 
 
 def _chain_count(low_count, k, closed):
@@ -96,6 +100,25 @@ def _chain_count(low_count, k, closed):
     if closed:
         return low_count * 2 ** k
     return (low_count - 1) * 2 ** k + 1
+
+
+def _segment_ratio(cage_edge, low_level, high_level, edge_targets):
+    """ケージ辺の上で、低レベル側の1区間に高レベル側の区間がいくつ並ぶかを返す。
+
+    辺レベルの上書きがかかった境界の辺では、両側の分割数がそろって1になることがある。
+    """
+    target = edge_targets.get(cage_edge)
+    if target is None:
+        return 2 ** (high_level - low_level)
+    return 2 ** min(high_level, target) // 2 ** min(low_level, target)
+
+
+def _expected_high_count(low_loop, high_level, edge_targets):
+    """低レベル側の輪と組になる高レベル側の輪の頂点数を返す。"""
+    count = sum(
+        _segment_ratio(c, low_loop.level, high_level, edge_targets) for c in low_loop.cage_edges
+    )
+    return count if low_loop.closed else count + 1
 
 
 def _resolve_face_levels(mesh, base_level):
@@ -131,12 +154,14 @@ def _plan_edge_overrides(bm_src, edge_levels, face_levels):
     """辺レベルの上書きのうち、実際に効かせるものを決める。
 
     上書きは指定した辺だけに効かせ、リングの残りの面へは段階的に戻す(_collapse_edge_rows)。
-    ただし次の辺は扱えないので無視する。
-    - 四角以外の面・非多様体・レベル境界に接する辺(分割点を減らすと向こう側と数が合わない)
+    レベル差1の境界の辺は両側で分割点を減らし、縫合では両側の分割数をそろえて繋ぐ
+    (_segment_ratio)。ただし次の辺は扱えないので無視する。
+    - 分割点を減らす面が四角以外の辺、非多様体の辺
+    - レベル差2以上の境界の辺(段付き縫合が頂点数から間引く列を決めるので、数が合わなくなる)
     - 段階的に戻す向きと直交する向きにも上書きがかかる面の辺(戻す途中の線が消えて面が
       作れない)。この場合は戻す向きの上書きを外し、周りに影響が広がればそれも繰り返し外す
 
-    戻り値は ({ケージ辺index: (上書き後のレベル, 面のレベル)}, 警告のリスト)。
+    戻り値は ({ケージ辺index: (上書き後のレベル, 両側の面のレベルの集合)}, 警告のリスト)。
     """
     bm_src.edges.ensure_lookup_table()
     bm_src.faces.ensure_lookup_table()
@@ -149,8 +174,8 @@ def _plan_edge_overrides(bm_src, edge_levels, face_levels):
         levels = {face_levels[f.index] for f in edge.link_faces}
         if value >= max(levels):
             continue
-        if len(edge.link_faces) > 2 or len(levels) != 1 or any(
-            len(f.verts) != 4 for f in edge.link_faces
+        if len(edge.link_faces) > 2 or max(levels) - min(levels) > 1 or any(
+            len(f.verts) != 4 for f in edge.link_faces if face_levels[f.index] > value
         ):
             ignored += 1
             continue
@@ -166,7 +191,10 @@ def _plan_edge_overrides(bm_src, edge_levels, face_levels):
                 continue
             edges = [loop.edge.index for loop in face.loops]
             pairs = ((edges[0], edges[2]), (edges[1], edges[3]))
-            t = [(targets.get(a, level), targets.get(b, level)) for a, b in pairs]
+            t = [
+                (min(targets.get(a, level), level), min(targets.get(b, level), level))
+                for a, b in pairs
+            ]
             reduced = [min(pair) < level for pair in t]
             graded = [pair[0] != pair[1] for pair in t]
             if not ((graded[0] and reduced[1]) or (graded[1] and reduced[0])):
@@ -183,7 +211,7 @@ def _plan_edge_overrides(bm_src, edge_levels, face_levels):
     if ignored:
         warnings.append(
             f"辺レベルの上書きを {ignored} 本の辺で無視しました"
-            f"(四角以外の面・非多様体・レベル境界に接しています)"
+            f"(四角以外の面、非多様体、レベル差2以上の境界に接しています)"
         )
     if conflicts:
         warnings.append(
@@ -192,7 +220,8 @@ def _plan_edge_overrides(bm_src, edge_levels, face_levels):
         )
     plan = {}
     for index, target in targets.items():
-        plan[index] = (target, face_levels[bm_src.edges[index].link_faces[0].index])
+        levels = frozenset(face_levels[f.index] for f in bm_src.edges[index].link_faces)
+        plan[index] = (target, levels)
     return plan, warnings
 
 
@@ -894,6 +923,7 @@ def _extract_boundary_loops(bm_all, edge_range_start, level):
     step_layer = bm_all.edges.layers.int.get(_STEP_LEVEL_LAYER)
     src_layer = bm_all.faces.layers.int.get(_SRC_FACE_LAYER)
     other_layer = bm_all.edges.layers.int.get(_OTHER_LEVEL_LAYER)
+    src_edge_layer = bm_all.edges.layers.int.get(_SRC_EDGE_LAYER)
     region_boundary_edges = {
         e for e in bm_all.edges[edge_range_start:]
         if len(e.link_faces) == 1 and (seam_layer is None or e[seam_layer] == 1)
@@ -947,16 +977,21 @@ def _extract_boundary_loops(bm_all, edge_range_start, level):
                 centroid=centroid,
                 src_faces=src_faces,
                 closed=all(d == 2 for d in degree.values()),
+                cage_edges=[
+                    e[src_edge_layer] - 1 if src_edge_layer is not None else -1
+                    for e in component_edges
+                ],
             )
         )
     return loops
 
 
-def _match_loops(loops):
+def _match_loops(loops, edge_targets):
     """レベル差1の輪同士をマッチングする。返り値は(low, high)のペアのリスト。
 
     Catmull-Clarkでは輪の頂点数が1レベルごとに厳密に2倍になる(形状に依存しない)ため、
-    「頂点数が期待値(2倍)ちょうどの輪」同士を優先する。重心距離だけで選ぶと、
+    「頂点数が期待値(2倍、辺レベルの上書きがかかった辺はその分を引く)ちょうどの輪」
+    同士を優先する。重心距離だけで選ぶと、
     Suzanneのような左右対称の形状で左側の輪が右側の輪に誤マッチングする
     (実際にバグとして確認済み)ため。
 
@@ -974,7 +1009,7 @@ def _match_loops(loops):
 
     candidates = []
     for low in loops:
-        expected = _chain_count(len(low.vert_indices), 1, low.closed)
+        expected = _expected_high_count(low, low.level + 1, edge_targets)
         for high in loops:
             if high.level != low.level + 1:
                 continue
@@ -1002,7 +1037,7 @@ def _match_loops(loops):
     for low, high in inexact_pairs:
         warnings.append(
             f"レベル{low.level}の境界(頂点数{len(low.vert_indices)})に対応する、"
-            f"頂点数{_chain_count(len(low.vert_indices), 1, low.closed)}ちょうどの輪が見つかりませんでした。"
+            f"頂点数{_expected_high_count(low, low.level + 1, edge_targets)}ちょうどの輪が見つかりませんでした。"
             f"重心が最も近い輪(頂点数{len(high.vert_indices)})で代用しています"
         )
 
@@ -1225,7 +1260,7 @@ def _stitch_pair_fallback(bm_all, low_loop, high_loop, stitched_vert_indices, sm
 
 
 def _stitch_pair(bm_all, low_loop, high_loop, stitched_vert_indices, smooth_rings,
-                 smooth_falloff, warnings, method='DISSOLVE_HIGH', weld_uv=True):
+                 smooth_falloff, warnings, method='DISSOLVE_HIGH', weld_uv=True, edge_targets=None):
     """低レベル側の輪と高レベル側の輪を、周回順の対応付けで縫合する。
 
     従来は「低レベル側エッジの中点を、空間的に最も近い高レベル頂点へスナップ」
@@ -1239,10 +1274,14 @@ def _stitch_pair(bm_all, low_loop, high_loop, stitched_vert_indices, smooth_ring
     輪に沿って挟まっている高レベル頂点へ、位置ではなく順序で対応付ける。
     これにより、曲率に関わらず正しい相手とだけ繋がることが保証される。
 
-    diffが1でない、または輪の頂点数比が2倍ちょうどでない場合は、この
-    周回順対応付けが前提としている「1エッジにつき新頂点1個」の関係が
-    崩れるため、旧来の最近傍スナップ方式にフォールバックする。
+    辺レベルの上書きがかかった境界の辺(edge_targets)では、両側の分割数がそろって
+    新頂点が入らない。どの辺に何個入るかはケージ辺から決め(_segment_ratio)、
+    角の位置はその並びに沿って割り振る。
+
+    diffが1でない、または輪の頂点数がその並びと合わない場合は、旧来の
+    最近傍スナップ方式にフォールバックする。
     """
+    edge_targets = edge_targets or {}
     diff = high_loop.level - low_loop.level
 
     # 直前のペアの subdivide_edges で要素が増えているため、輪をindexで引き直す前に
@@ -1275,12 +1314,12 @@ def _stitch_pair(bm_all, low_loop, high_loop, stitched_vert_indices, smooth_ring
         or ordered_high is None
         or len(ordered_low) != len(low_loop.vert_indices)
         or len(ordered_high) != len(high_loop.vert_indices)
-        or len(ordered_high) != _chain_count(len(ordered_low), 1, closed)
+        or len(ordered_high) != _expected_high_count(low_loop, high_loop.level, edge_targets)
     ):
         warnings.append(
             f"レベル{low_loop.level}の境界(頂点数{len(low_loop.vert_indices)})とレベル"
             f"{high_loop.level}の境界(頂点数{len(high_loop.vert_indices)})が周回順対応付けの"
-            f"前提(頂点数がちょうど2倍、輪が単純に閉じている)を満たさないため、"
+            f"前提(頂点数が対応する、輪が単純に閉じている)を満たさないため、"
             f"最近傍スナップ方式にフォールバックしました"
         )
         _stitch_pair_fallback(
@@ -1291,6 +1330,19 @@ def _stitch_pair(bm_all, low_loop, high_loop, stitched_vert_indices, smooth_ring
 
     n_low = len(ordered_low)
     n_high = len(ordered_high)
+
+    # 低レベル側の各エッジに対応する高レベル側の区間の数(1 か 2)と、各角までの累計
+    cage_by_pair = {}
+    for e_idx, cage in zip(low_loop.edge_indices, low_loop.cage_edges):
+        a, b = bm_all.edges[e_idx].verts
+        cage_by_pair[frozenset((a.index, b.index))] = cage
+    gaps = []
+    for i in range(n_low if closed else n_low - 1):
+        cage = cage_by_pair.get(frozenset((ordered_low[i], ordered_low[(i + 1) % n_low])), -1)
+        gaps.append(_segment_ratio(cage, low_loop.level, high_loop.level, edge_targets))
+    offsets = [0]
+    for gap in gaps[:n_low - 1]:
+        offsets.append(offsets[-1] + gap)
 
     high_cos = [bm_all.verts[i].co.copy() for i in ordered_high]
     tree = kdtree.KDTree(n_high)
@@ -1319,12 +1371,18 @@ def _stitch_pair(bm_all, low_loop, high_loop, stitched_vert_indices, smooth_ring
             else:
                 backward += 1
         direction = 1 if forward >= backward else -1
+        # 最近傍は角ごとにずれうるので、区間の並びに沿って割り振り直す。起点は多数決
+        anchors = Counter(
+            (pos - direction * offset) % n_high for pos, offset in zip(low_to_high_pos, offsets)
+        )
+        anchor = max(sorted(anchors), key=lambda a: anchors[a])
+        low_to_high_pos = [(anchor + direction * offset) % n_high for offset in offsets]
     else:
-        # 開いた線は端同士が対応する。角は高レベル側の偶数番目に順番どおり並ぶ
+        # 開いた線は端同士が対応し、角は区間の並びどおりに並ぶ
         if (low_cos[0] - high_cos[0]).length > (low_cos[0] - high_cos[-1]).length:
             ordered_high.reverse()
             high_cos.reverse()
-        low_to_high_pos = [2 * i for i in range(n_low)]
+        low_to_high_pos = offsets
         direction = 1
 
     if method == 'DISSOLVE_HIGH':
@@ -1337,7 +1395,7 @@ def _stitch_pair(bm_all, low_loop, high_loop, stitched_vert_indices, smooth_ring
     _stitch_subdivide_low(
         bm_all, low_loop, ordered_low, ordered_high, low_cos, low_to_high_pos, high_cos,
         direction, n_low, n_high, high_loop, stitched_vert_indices, smooth_rings,
-        smooth_falloff, weld_uv, closed,
+        smooth_falloff, weld_uv, closed, gaps,
     )
 
 
@@ -1388,8 +1446,11 @@ def _stitch_dissolve_high(bm_all, ordered_low, ordered_high, low_to_high_pos, hi
 def _stitch_subdivide_low(bm_all, low_loop, ordered_low, ordered_high, low_cos,
                           low_to_high_pos, high_cos, direction, n_low, n_high, high_loop,
                           stitched_vert_indices, smooth_rings, smooth_falloff, weld_uv=True,
-                          closed=True):
-    """低レベル側の境界エッジを分割して高レベル側の点へ合わせる(従来方式)。"""
+                          closed=True, gaps=None):
+    """低レベル側の境界エッジを分割して高レベル側の点へ合わせる(従来方式)。
+
+    gaps[i] が1のエッジ(両側の分割数がそろっている辺)は分割しない。
+    """
     # レイヤーを足すと BMVert の参照が無効になるので、参照を取る前に作っておく
     apex_layer = bm_all.verts.layers.int.get(_SPLIT_APEX_LAYER)
     if apex_layer is None:
@@ -1403,17 +1464,25 @@ def _stitch_subdivide_low(bm_all, low_loop, ordered_low, ordered_high, low_cos,
 
     ordered_edges = []
     midpoints = []
+    split_index = []
     for i in range(n_low if closed else n_low - 1):
+        if gaps is not None and gaps[i] != 2:
+            continue
         a_idx, b_idx = ordered_low[i], ordered_low[(i + 1) % n_low]
         ordered_edges.append(edge_lookup[frozenset((a_idx, b_idx))])
         midpoints.append((low_cos[i] + low_cos[(i + 1) % n_low]) * 0.5)
+        split_index.append(i)
 
-    op_result = bmesh.ops.subdivide_edges(bm_all, edges=ordered_edges, cuts=1, use_grid_fill=False)
-    new_verts = [v for v in op_result['geom_inner'] if isinstance(v, bmesh.types.BMVert)]
+    new_verts = []
+    if ordered_edges:
+        op_result = bmesh.ops.subdivide_edges(
+            bm_all, edges=ordered_edges, cuts=1, use_grid_fill=False
+        )
+        new_verts = [v for v in op_result['geom_inner'] if isinstance(v, bmesh.types.BMVert)]
 
     mid_tree = kdtree.KDTree(len(midpoints))
-    for i, co in enumerate(midpoints):
-        mid_tree.insert(co, i)
+    for k, co in enumerate(midpoints):
+        mid_tree.insert(co, split_index[k])
     mid_tree.balance()
 
     seed_deltas = {}
@@ -2075,6 +2144,7 @@ def _assemble_adaptive_mesh(context, src_obj, settings, bm_src, face_levels, fac
         edge_plan, edge_warnings = _plan_edge_overrides(bm_src, edge_levels, face_levels)
         warnings.extend(edge_warnings)
     quad_faces = {f.index for f in bm_src.faces if len(f.verts) == 4}
+    cage_targets = {e: target for e, (target, _levels) in edge_plan.items()}
 
     effective_level, buffer_ring = _compute_effective_levels(bm_src, face_levels, buffer_rings)
 
@@ -2121,9 +2191,10 @@ def _assemble_adaptive_mesh(context, src_obj, settings, bm_src, face_levels, fac
                     bpy.data.meshes.remove(evaluated_mesh)
                     evaluated_mesh = trimmed
 
-            # 辺レベルの上書き。上書きする辺はレベル境界に接しないので、この領域の中で完結する
+            # 辺レベルの上書き。レベル境界の辺は両側の領域でそれぞれ分割点を減らす
             edge_targets = {
-                e: target for e, (target, face_level) in edge_plan.items() if face_level == level
+                e: target for e, (target, levels) in edge_plan.items()
+                if level in levels and target < level
             }
             if edge_targets:
                 try:
@@ -2191,7 +2262,7 @@ def _assemble_adaptive_mesh(context, src_obj, settings, bm_src, face_levels, fac
                 )
 
         if settings.stitch_boundary and all_boundary_loops:
-            pairs, match_warnings = _match_loops(all_boundary_loops)
+            pairs, match_warnings = _match_loops(all_boundary_loops, cage_targets)
             warnings.extend(match_warnings)
 
             # 縫合で位置が確定する頂点は、どのペアの smooth_seam 伝播からも守る必要が
@@ -2208,7 +2279,7 @@ def _assemble_adaptive_mesh(context, src_obj, settings, bm_src, face_levels, fac
                 _stitch_pair(
                     bm_all, low_loop, high_loop, stitched_vert_indices,
                     smooth_rings, settings.smooth_seam_factor, warnings,
-                    settings.boundary_method, settings.weld_boundary_uv,
+                    settings.boundary_method, settings.weld_boundary_uv, cage_targets,
                 )
 
             if stitched_vert_indices:
