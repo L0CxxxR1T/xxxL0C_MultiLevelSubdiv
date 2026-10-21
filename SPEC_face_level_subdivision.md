@@ -1204,3 +1204,44 @@ Python から範囲外を書いても setter で丸める。アドオンの無�
 - 検証中の罠: 生成後に Python からシェイプキーを足すと、最初の値の変更が depsgraph に拾われないことがあった
   (関係の再構築が走っていない)。UI 操作では起きない。また `to_mesh()` を `to_mesh_clear()` せずに呼び直すと
   古い結果が返るので、比較のたびに解放すること
+
+## レベル境界の五角形をV字に割る(2026-10-21)
+
+### 症状
+ロークさんから「境界の三角面化で、たまにV字にならない変な分割ができる」という指摘があった。
+
+### 原因
+レベル差1の継ぎ目にできる五角形は、粗い側の辺1本と密な側の3点(両端と中間点)でできている。理想形
+(`Debug_Cube_Prefer` / `Debug_Grid_Prefer`)はどれも、密な側の中間点から粗い辺の両端へ辺を張ったV字の3枚になっている。
+従来はこの五角形を `bmesh.ops.triangulate(BEAUTY)` に渡していて、BEAUTY は形を見て対角線を選ぶので、境界が曲がっている
+所では別の割り方になっていた。修正前に `Suzanne_L0CxRM` で数えると(内角が最大の点を中間点とみなして判定)、
+`DISSOLVE_HIGH` で五角形224枚中4枚、`SUBDIVIDE_LOW` で286枚中107枚がV字ではなかった。
+
+### 対応
+中間点を位相から決め、`_split_v()`(`bmesh.utils.face_split` を2回)で割る。BEAUTY は残った不規則な面にだけ使う。
+
+- `DISSOLVE_HIGH`: `_dissolve_marked_verts` が溶解の前に、中間点の内側の点から境界の両隣の角へ辺を張る。溶解後の
+  五角形を探すと、段付き縫合の列の角と印が重なって中間点が決まらないので、溶解する点を起点にする
+- `SUBDIVIDE_LOW`: 分割点に一時頂点属性 `_l0cxrm_adaptive_split_apex` で印を付け、溶接の後に印をちょうど1つ含む五角形を
+  割る(`_split_marked_pentagons`)。溶接前に割ると、3つのレベルが集まる所で分割点が隣の角に重なっていて、溶接後は
+  四角に戻る面を三角形2枚に割ってしまった(あごの左右で1枚ずつ)
+- 段付き縫合: `_apply_step` が1:2で張り直した五角形を、内側の真ん中の点から割る
+
+`triangulate_boundary` がOFFなら、どれも五角形のまま残す。属性を足すと `BMVert` の参照が無効になるので
+(`ReferenceError` を実際に踏んだ)、`_stitch_subdivide_low` では参照を取る前に属性を作る。
+
+### 検証(Blender 5.2.2 LTS 上で実測、別プロセス)
+- `Debug_Cube`(`DISSOLVE_HIGH`): `Debug_Cube_Prefer` と完全一致のまま。角の六角形2枚も、溶解する点ごとのV字で理想形と一致した
+- `Debug_Grid`: 段付き縫合の五角形48枚をV字に割って、`Debug_Grid_Prefer` と完全一致のまま
+- `Suzanne_L0CxRM`(`DISSOLVE_HIGH`): 2916頂点/3296面で頂点数・面数は変わらず、非多様体0、開境界84。BEAUTY に回る面は
+  七角形2枚だけになった(後述)。三角形の最小角は 9.34° で変わらない
+- `Suzanne_L0CxRM`(`SUBDIVIDE_LOW`): 3224頂点/3614面で変わらず、非多様体0、開境界90。最小角は 4.70° → 4.05°
+- `Debug_Cube` の1面をL0、残りをL2/L3にした段付き縫合: 非多様体0、開境界0、BEAUTY に回る面なし
+- `triangulate_boundary` OFFの `Debug_Cube` は五角形8枚・六角形2枚が残り、一時属性は出力に残らない
+
+### 残っている問題
+- `DISSOLVE_HIGH` の `Suzanne_L0CxRM` のあご(x=±0.113 付近): 溶解する点から内側へ3本の辺が出ていて、V字の頂点が
+  1つに決まらない。七角形2枚が BEAUTY のまま
+- `SUBDIVIDE_LOW` の `Debug_Cube` の角4枚と `Suzanne_L0CxRM` の10枚: 分割点の印が2つ入った五角形で、これも BEAUTY のまま
+- AGENTS.md の検証用オブジェクトのうち `Suzanne_L0CxRM_LevelNormalize*` / `Debug_Cylinder*` / `Suzanne_L0CxRM_test*` は、
+  現在の `.blend`(HEADも)に無かったので確認できていない

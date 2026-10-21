@@ -117,6 +117,12 @@ Object Properties / モディファイア / View3D Nパネルの3箇所に同じ
 - 既定の`DISSOLVE_HIGH`（`_stitch_dissolve_high`）は低レベル側を分割しない。高レベル側の中間点に一時頂点属性`_l0cxrm_adaptive_dissolve`で印を付け、`remove_doubles`の後にまとめて溶解する。低レベル側の面が四角のまま残り、境界に三角形が均等に並ぶ（`Debug_Cube_Prefer`と完全一致）。
 - `SUBDIVIDE_LOW`（`_stitch_subdivide_low`）は従来の「低レベル側を分割してN-gon化し、三角面化」。曲率の高い境界ではこちらの方が三角形の品質が良いことがある。
 
+`triangulate_boundary`がONなら、1:2の継ぎ目にできる五角形は、密な側の中間点から粗い辺の両端へ辺を張ったV字の3枚に割る（`_split_v`）。`BEAUTY`は形を見て対角線を選ぶので割り方がそろわず、残った不規則な面にだけ使う。
+
+- `DISSOLVE_HIGH`は`_dissolve_marked_verts`が溶解の前に、中間点の内側の点から両隣の角へ辺を張る。溶解後の五角形から探すと、段付き縫合の列の角と印が重なる。
+- `SUBDIVIDE_LOW`は分割点と相手の点に一時頂点属性`_l0cxrm_adaptive_split_apex`で印を付け、溶接の後に`_split_marked_pentagons`で割る。溶接前だと、分割点が隣の角に重なって四角に戻る面まで割ってしまう。
+- 段付き縫合は`_apply_step`が張り直した五角形をその場で割る。
+
 ### 両端がメッシュの縁に届く境界（開いた線）
 
 グリッドを横切る境界のように、輪にならず両端が開いた縁で終わる境界も扱う（`_BoundaryLoop.closed=False`）。

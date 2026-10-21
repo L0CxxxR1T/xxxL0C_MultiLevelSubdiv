@@ -39,6 +39,10 @@ _UV_SEAM_LAYER = "_l0cxrm_adaptive_uv_seam"
 # index は remove_doubles で振り直されるため、属性でマークしておいて後からまとめて拾う
 _DISSOLVE_LAYER = "_l0cxrm_adaptive_dissolve"
 
+# 低レベル側の境界エッジを分割してできた点を記録する一時頂点属性名。溶接後に五角形として
+# 残った面を、この点からV字に割る。溶接で相手の点に置き換わっても残るよう、両方に付ける
+_SPLIT_APEX_LAYER = "_l0cxrm_adaptive_split_apex"
+
 # 段付き縫合で間引いた境界エッジに、縫合相手から見た実効レベルを記録する一時エッジ属性名。
 # 境界ループの抽出時にこの値をループのレベルとして扱う。最終出力には残さない
 _STEP_LEVEL_LAYER = "_l0cxrm_adaptive_step_level"
@@ -1386,6 +1390,11 @@ def _stitch_subdivide_low(bm_all, low_loop, ordered_low, ordered_high, low_cos,
                           stitched_vert_indices, smooth_rings, smooth_falloff, weld_uv=True,
                           closed=True):
     """低レベル側の境界エッジを分割して高レベル側の点へ合わせる(従来方式)。"""
+    # レイヤーを足すと BMVert の参照が無効になるので、参照を取る前に作っておく
+    apex_layer = bm_all.verts.layers.int.get(_SPLIT_APEX_LAYER)
+    if apex_layer is None:
+        apex_layer = bm_all.verts.layers.int.new(_SPLIT_APEX_LAYER)
+
     edge_lookup = {}
     for e_idx in low_loop.edge_indices:
         e = bm_all.edges[e_idx]
@@ -1450,12 +1459,44 @@ def _stitch_subdivide_low(bm_all, low_loop, ordered_low, ordered_high, low_cos,
     # 届いてそこの位置を崩すことはない
     _blend_correction_inward(seed_deltas, smooth_rings, smooth_falloff, stitched_vert_indices)
 
+    # V字に割るのは溶接の後。3つのレベルが集まる所では分割点が隣の角に重なり、
+    # 溶接すると四角に戻る面がある
+    for v, hi_idx in uv_targets:
+        v[apex_layer] = 1
+        bm_all.verts[hi_idx][apex_layer] = 1
 
-def _dissolve_marked_verts(bm_all):
+
+def _split_v(face, apex):
+    """五角形を apex から向かいの2頂点へ割り、apex を頂点とするV字の三角形3枚にする。
+
+    レベル境界の1:2の継ぎ目にできる五角形は、密な側の真ん中の点を apex にすれば
+    形に左右されず同じ割り方になる(BEAUTY は形を見て対角線を選ぶのでそろわない)。
+    """
+    verts = [loop.vert for loop in face.loops]
+    i = verts.index(apex)
+    new_face, _loop = bmesh.utils.face_split(face, apex, verts[(i + 2) % 5])
+    rest = face if len(face.verts) == 4 else new_face
+    bmesh.utils.face_split(rest, apex, verts[(i + 3) % 5])
+
+
+def _split_marked_pentagons(bm_all):
+    """_SPLIT_APEX_LAYER の点をちょうど1つ含む五角形を、その点からV字に割る。"""
+    apex_layer = bm_all.verts.layers.int.get(_SPLIT_APEX_LAYER)
+    if apex_layer is None:
+        return
+    for face in [f for f in bm_all.faces if len(f.verts) == 5]:
+        apexes = [v for v in face.verts if v[apex_layer] == 1]
+        if len(apexes) == 1:
+            _split_v(face, apexes[0])
+
+
+def _dissolve_marked_verts(bm_all, split_v=True):
     """_DISSOLVE_LAYER で印を付けた頂点をまとめて溶解する。
 
     印は index ではなく頂点属性で持つ。remove_doubles を挟むと index が振り直される
     ためで、中間点は低レベル側のどの点とも重ならないので溶接で消えることもない。
+    split_v が真なら、溶解でできる五角形がV字に割れるよう、先に中間点の内側の点から
+    境界の両隣の角へ辺を張っておく。
     """
     dissolve_layer = bm_all.verts.layers.int.get(_DISSOLVE_LAYER)
     if dissolve_layer is None:
@@ -1463,8 +1504,20 @@ def _dissolve_marked_verts(bm_all):
 
     bm_all.verts.ensure_lookup_table()
     targets = [v for v in bm_all.verts if v[dissolve_layer] == 1]
-    if targets:
-        bmesh.ops.dissolve_verts(bm_all, verts=targets)
+    if not targets:
+        return
+    if split_v:
+        for mid in targets:
+            seam = [e for e in mid.link_edges if len(e.link_faces) == 1]
+            inward = [e for e in mid.link_edges if len(e.link_faces) == 2]
+            if len(seam) != 2 or len(inward) != 1:
+                continue
+            apex = inward[0].other_vert(mid)
+            for e in seam:
+                face = e.link_faces[0]
+                if len(face.verts) > 3 and apex in face.verts:
+                    bmesh.utils.face_split(face, e.other_vert(mid), apex)
+    bmesh.ops.dissolve_verts(bm_all, verts=targets)
 
 
 def _order_edge_cycle(edges):
@@ -1750,8 +1803,11 @@ def _plan_step(boundary, closed, low_cos, k, claimed, seam_layer):
     return plan
 
 
-def _apply_step(bm, plan, step_level):
-    """_plan_step の計画どおりに面を張り直す。属性は同じ列の元の面から引き継ぐ。"""
+def _apply_step(bm, plan, step_level, split_v=True):
+    """_plan_step の計画どおりに面を張り直す。属性は同じ列の元の面から引き継ぐ。
+
+    split_v が真なら、1:2で張り直した五角形を内側の真ん中の点からV字に割る。
+    """
     row_sets = [set(row) for row in plan.rows]
     old_faces = [f for row in plan.rows for f in row]
     faces_by_vert = defaultdict(list)
@@ -1787,6 +1843,9 @@ def _apply_step(bm, plan, step_level):
                 if old_loop.vert is vert:
                     face.loops[index].copy_from(old_loop)
                     break
+        if split_v and len(verts) == 5:
+            # verts は外側の2点、内側の3点の順。内側の真ん中が密な側の中間点
+            _split_v(bm.faces.get(verts), verts[3])
 
     # 間引いた境界のエッジは、元の境界エッジの属性を引き継いだうえで段付きの印を付ける
     step_layer = bm.edges.layers.int.get(_STEP_LEVEL_LAYER)
@@ -1825,7 +1884,8 @@ def _apply_step(bm, plan, step_level):
             bm.edges.remove(e)
 
 
-def _step_down_region(mesh, level, lower_loops, lower_cos, used_lower, face_neighbors):
+def _step_down_region(mesh, level, lower_loops, lower_cos, used_lower, face_neighbors,
+                      split_v=True):
     """レベル差2以上の相手と接する境界を、細分化後のメッシュの中で1段ずつ間引く。
 
     mesh(評価済みの高レベル領域)を直接書き換える。対象になるのは、自分より2段以上
@@ -1892,7 +1952,7 @@ def _step_down_region(mesh, level, lower_loops, lower_cos, used_lower, face_neig
         if not plans:
             return False
         for plan, step_level in plans:
-            _apply_step(bm, plan, step_level)
+            _apply_step(bm, plan, step_level, split_v)
         bm.to_mesh(mesh)
         return True
     finally:
@@ -2086,7 +2146,7 @@ def _assemble_adaptive_mesh(context, src_obj, settings, bm_src, face_levels, fac
                 try:
                     _step_down_region(
                         evaluated_mesh, level, all_boundary_loops, lower_cos, used_lower,
-                        face_neighbors,
+                        face_neighbors, settings.triangulate_boundary,
                     )
                 except _StepFailed:
                     bpy.data.meshes.remove(evaluated_mesh)
@@ -2158,13 +2218,15 @@ def _assemble_adaptive_mesh(context, src_obj, settings, bm_src, face_levels, fac
                     bm_all, verts=stitched_verts, dist=settings.merge_distance
                 )
 
-            # 高レベル側の中間点をここでまとめて溶解する。溶解でできたN-gonは
-            # 後段の三角面化で割られ、境界に沿って三角形が均等に並ぶ
-            _dissolve_marked_verts(bm_all)
+            # 高レベル側の中間点をここでまとめて溶解する。三角面化するときは溶解の前に
+            # 辺を張っておき、境界に沿ってV字の三角形が並ぶようにする
+            _dissolve_marked_verts(bm_all, settings.triangulate_boundary)
 
             if settings.triangulate_boundary:
+                _split_marked_pentagons(bm_all)
                 # remove_doubles後は面のindexが変わり得るため、ここで改めてN-gonを走査する
-                # (このパイプラインでN-gonが生じるのは縫合部と段付き縫合の列だけ、という前提)
+                # (このパイプラインでN-gonが生じるのは縫合部と段付き縫合の列だけ、という前提)。
+                # ここまで残るのは1:2の継ぎ目にならない不規則な面だけ
                 ngon_faces = [f for f in bm_all.faces if len(f.verts) > 4]
                 if ngon_faces:
                     bmesh.ops.triangulate(
@@ -2196,9 +2258,10 @@ def _assemble_adaptive_mesh(context, src_obj, settings, bm_src, face_levels, fac
             layer = bm_all.faces.layers.int.get(layer_name)
             if layer is not None:
                 bm_all.faces.layers.int.remove(layer)
-        dissolve_layer = bm_all.verts.layers.int.get(_DISSOLVE_LAYER)
-        if dissolve_layer is not None:
-            bm_all.verts.layers.int.remove(dissolve_layer)
+        for layer_name in (_DISSOLVE_LAYER, _SPLIT_APEX_LAYER):
+            layer = bm_all.verts.layers.int.get(layer_name)
+            if layer is not None:
+                bm_all.verts.layers.int.remove(layer)
 
         out_mesh = bpy.data.meshes.new(f"{src_obj.name}_RMAdaptive_Mesh")
         bm_all.to_mesh(out_mesh)
