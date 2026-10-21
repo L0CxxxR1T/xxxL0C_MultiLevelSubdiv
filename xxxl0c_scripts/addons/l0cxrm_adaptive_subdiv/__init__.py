@@ -1,0 +1,31 @@
+"""[L0CxRM] Adaptive Subdivision
+
+面属性による可変細分化レベルと、境界の縫合・三角面化を行うアドオン。
+RM_SubdivisionSurface のGeometry Nodesグループを各領域の細分化本体として流用する。
+"""
+
+bl_info = {
+    "name": "[L0CxRM] Adaptive Subdivision",
+    "author": "xxxL0C x Ranman",
+    "version": (0, 1, 0),
+    "blender": (4, 2, 0),
+    "location": "Properties > Object, View3D > Sidebar > Edit",
+    "description": "面属性による可変細分化レベルと境界縫合を行う",
+    "category": "Mesh",
+}
+
+from . import properties
+from . import display
+from . import operators
+from . import ui
+from . import live_update
+
+_modules = (properties, operators, ui, live_update)
+
+def register():
+    for module in _modules:
+        module.register()
+
+def unregister():
+    for module in reversed(_modules):
+        module.unregister()
