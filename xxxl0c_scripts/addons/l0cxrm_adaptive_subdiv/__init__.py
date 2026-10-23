@@ -19,8 +19,9 @@ from . import display
 from . import operators
 from . import ui
 from . import live_update
+from . import level_overlay
 
-_modules = (properties, operators, ui, live_update)
+_modules = (properties, operators, ui, live_update, level_overlay)
 
 def register():
     for module in _modules:

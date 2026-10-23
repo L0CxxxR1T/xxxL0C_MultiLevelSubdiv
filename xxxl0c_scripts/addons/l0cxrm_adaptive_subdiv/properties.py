@@ -379,6 +379,11 @@ def _sync_edit_preview_update(self, context):
     display.sync_edit_preview(self.id_data, force=True)
 
 
+def _overlay_redraw_update(self, context):
+    from . import level_overlay
+    level_overlay.tag_redraw(context)
+
+
 def _on_enabled_update(self, context):
     # 有効化した時点でノードグループが未設定なら、既定のRM_SubdivisionSurfaceを自動設定する
     if self.enabled and self.node_group is None:
@@ -605,6 +610,27 @@ class L0CxRMAdaptiveSubdivSettings(bpy.types.PropertyGroup):
         ),
         default=True,
         update=_sync_edit_preview_update,
+    )
+
+    level_overlay: bpy.props.BoolProperty(
+        name="レベルを色分け表示",
+        description=(
+            "編集モード中、面を細分化レベルごとの色で塗り、辺の上書きを太線で表示します。"
+            "属性で指定していない面(基準レベルになる面)は薄く表示されます。"
+            "3Dビューのオーバーレイを切ると一緒に消えます"
+        ),
+        default=True,
+        update=_overlay_redraw_update,
+    )
+
+    level_overlay_opacity: bpy.props.FloatProperty(
+        name="不透明度",
+        description="レベルの色分け表示の不透明度",
+        default=0.35,
+        min=0.0,
+        max=1.0,
+        subtype='FACTOR',
+        update=_overlay_redraw_update,
     )
 
     follow_deformation: bpy.props.BoolProperty(

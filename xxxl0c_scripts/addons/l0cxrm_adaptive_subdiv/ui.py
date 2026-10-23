@@ -58,6 +58,14 @@ def _draw_node_inputs(layout, settings):
             col.prop(item, "menu_value", text=socket.name)
 
 
+def _draw_overlay_settings(layout, settings):
+    row = layout.row(align=True)
+    row.prop(settings, "level_overlay")
+    sub = row.row(align=True)
+    sub.enabled = settings.level_overlay
+    sub.prop(settings, "level_overlay_opacity", text="")
+
+
 def _draw_common_settings(layout, obj, settings):
     layout.prop(settings, "enabled")
 
@@ -135,6 +143,7 @@ def _draw_common_settings(layout, obj, settings):
     preview_row = box2.row()
     preview_row.enabled = settings.edit_preview
     preview_row.label(text=f"編集中は基準レベル {display.current_preview_level(obj)} で表示されます")
+    _draw_overlay_settings(box2, settings)
 
     box3 = col.box()
     box3.label(text="ライブ更新")
@@ -213,6 +222,10 @@ class L0CxRM_PT_adaptive_subdiv_view3d(bpy.types.Panel):
             op.level = EDGE_LEVEL_NONE
             layout.label(text="隣の面へは段階的に元の分割へ戻ります")
             layout.prop(settings, "edit_preview")
+            if settings.enabled:
+                _draw_overlay_settings(layout, settings)
+            else:
+                layout.label(text="有効にするとレベルが色分け表示されます", icon='INFO')
             return
 
         layout.prop(settings, "enabled")

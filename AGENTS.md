@@ -75,6 +75,7 @@ C:/Program Files (x86)/Steam/steamapps/common/Blender/blender.exe
 | `display.py` | 結果を持つヘルパーオブジェクト、表示用GNモディファイア、編集プレビュー |
 | `operators.py` | オペレーターと、生成結果の反映`apply_build_result()` |
 | `live_update.py` | 自動更新 |
+| `level_overlay.py` | 編集モード中のレベルの色分け表示 |
 | `ui.py` | 3箇所のパネルの描画 |
 
 一時属性は`core.py`冒頭の`_*_LAYER`定数がすべてで、`_assemble_adaptive_mesh`が`to_mesh`の直前にまとめて削除する。一時属性を足したら、その削除のタプルにも足す。
