@@ -1,0 +1,21 @@
+schema_version = "1.0.0"
+
+id = "l0cxrm_adaptive_subdiv"
+version = "0.1.0"
+name = "[L0CxRM] Adaptive Subdivision"
+tagline = "Per-face subdivision levels with stitched boundaries"
+maintainer = "xxxL0C <contact@dev.xxxl0c.works>"
+type = "add-on"
+
+tags = ["Mesh", "Modeling", "Geometry Nodes"]
+
+blender_version_min = "5.2.0"
+
+license = ["SPDX:GPL-3.0-or-later"]
+
+[build]
+paths_exclude_pattern = [
+  "__pycache__/",
+  "*.zip",
+  ".*",
+]
