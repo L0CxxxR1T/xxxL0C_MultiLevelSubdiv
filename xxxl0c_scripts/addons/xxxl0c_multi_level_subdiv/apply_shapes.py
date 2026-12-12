@@ -34,8 +34,8 @@ def _create_rest_object(src_obj):
     rest_obj = src_obj.copy()
     rest_obj.name = TEMP_OBJECT_PREFIX + "ApplyTMP"
     rest_obj.data = src_obj.data.copy()
-    rest_obj.rm_adaptive_subdiv.enabled = False
-    rest_obj.rm_adaptive_subdiv.live_update = False
+    rest_obj.xxxl0c_multi_level_subdiv.enabled = False
+    rest_obj.xxxl0c_multi_level_subdiv.live_update = False
     if rest_obj.data.shape_keys is not None:
         rest_obj.shape_key_clear()
     if rest_obj.parent_type == 'ARMATURE':

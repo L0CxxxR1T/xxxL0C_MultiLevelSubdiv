@@ -93,7 +93,7 @@ def apply_build_result(context, src_obj, settings, result):
 
 
 class L0CxRM_OT_adaptive_generate(bpy.types.Operator):
-    bl_idname = "l0cxrm_adaptive.generate"
+    bl_idname = "xxxl0c_adaptive.generate"
     bl_label = "Generate / Update"
     bl_description = "Generate or update the mesh subdivided with per-face levels"
     bl_options = {'REGISTER', 'UNDO'}
@@ -107,12 +107,12 @@ class L0CxRM_OT_adaptive_generate(bpy.types.Operator):
         # 全面が基準レベルへフォールバックした結果を作ってしまうため実行させない
         if obj.mode == 'EDIT':
             return False
-        settings = obj.rm_adaptive_subdiv
+        settings = obj.xxxl0c_multi_level_subdiv
         return settings.node_group is not None
 
     def execute(self, context):
         src_obj = _get_active_mesh_object(context)
-        settings = src_obj.rm_adaptive_subdiv
+        settings = src_obj.xxxl0c_multi_level_subdiv
         sync_node_inputs(settings)
 
         try:
@@ -132,7 +132,7 @@ class L0CxRM_OT_adaptive_generate(bpy.types.Operator):
 
 def _remove_output(src_obj):
     """表示用モディファイアと生成結果を取り除く。複製元のヘルパーなら参照だけ外して True を返す。"""
-    settings = src_obj.rm_adaptive_subdiv
+    settings = src_obj.xxxl0c_multi_level_subdiv
     display.remove_display_modifier(src_obj)
 
     helper = settings.output_object
@@ -150,7 +150,7 @@ def _remove_output(src_obj):
 
 
 class L0CxRM_OT_adaptive_apply(bpy.types.Operator):
-    bl_idname = "l0cxrm_adaptive.apply"
+    bl_idname = "xxxl0c_adaptive.apply"
     bl_label = "Apply (Keep Shape Keys)"
     bl_description = (
         "Convert the result to a real mesh and keep the shapes, values and drivers of "
@@ -170,13 +170,13 @@ class L0CxRM_OT_adaptive_apply(bpy.types.Operator):
         if obj.modifiers.get(display.DISPLAY_MODIFIER_NAME) is None:
             cls.poll_message_set(rpt_("Run Generate / Update first"))
             return False
-        return obj.rm_adaptive_subdiv.node_group is not None
+        return obj.xxxl0c_multi_level_subdiv.node_group is not None
 
     def execute(self, context):
         from . import live_update
 
         src_obj = _get_active_mesh_object(context)
-        settings = src_obj.rm_adaptive_subdiv
+        settings = src_obj.xxxl0c_multi_level_subdiv
         sync_node_inputs(settings)
 
         with live_update.suspend_handler():
@@ -200,7 +200,7 @@ class L0CxRM_OT_adaptive_apply(bpy.types.Operator):
 
 
 class L0CxRM_OT_adaptive_clear_output(bpy.types.Operator):
-    bl_idname = "l0cxrm_adaptive.clear_output"
+    bl_idname = "xxxl0c_adaptive.clear_output"
     bl_label = "Clear Result"
     bl_description = "Remove the generated result and the modifier that shows it"
     bl_options = {'REGISTER', 'UNDO'}
@@ -211,7 +211,7 @@ class L0CxRM_OT_adaptive_clear_output(bpy.types.Operator):
         if obj is None:
             return False
         return (
-            obj.rm_adaptive_subdiv.output_object is not None
+            obj.xxxl0c_multi_level_subdiv.output_object is not None
             or obj.modifiers.get(display.DISPLAY_MODIFIER_NAME) is not None
         )
 
@@ -225,7 +225,7 @@ class L0CxRM_OT_adaptive_clear_output(bpy.types.Operator):
 
 
 class L0CxRM_OT_adaptive_ensure_attribute(bpy.types.Operator):
-    bl_idname = "l0cxrm_adaptive.ensure_attribute"
+    bl_idname = "xxxl0c_adaptive.ensure_attribute"
     bl_label = "Create Attribute"
     bl_description = (
         "Create the subdivision_level face attribute. All faces use the base level "
@@ -258,7 +258,7 @@ class L0CxRM_OT_adaptive_ensure_attribute(bpy.types.Operator):
 
 
 class L0CxRM_OT_adaptive_set_face_level(bpy.types.Operator):
-    bl_idname = "l0cxrm_adaptive.set_face_level"
+    bl_idname = "xxxl0c_adaptive.set_face_level"
     bl_label = "Set Level on Selected Faces"
     bl_description = (
         "Write the level to the subdivision_level attribute of the selected faces. 0 "
@@ -298,7 +298,7 @@ class L0CxRM_OT_adaptive_set_face_level(bpy.types.Operator):
 
 
 class L0CxRM_OT_adaptive_set_edge_level(bpy.types.Operator):
-    bl_idname = "l0cxrm_adaptive.set_edge_level"
+    bl_idname = "xxxl0c_adaptive.set_edge_level"
     bl_label = "Set Level on Selected Edges"
     bl_description = (
         "Write the level to the subdivision_level_edge attribute of the selected edges "
@@ -340,7 +340,7 @@ class L0CxRM_OT_adaptive_set_edge_level(bpy.types.Operator):
 
 
 class L0CxRM_OT_adaptive_sync_node_inputs(bpy.types.Operator):
-    bl_idname = "l0cxrm_adaptive.sync_node_inputs"
+    bl_idname = "xxxl0c_adaptive.sync_node_inputs"
     bl_label = "Load Node Settings"
     bl_description = "Read the inputs of the subdivision node group so that they can be edited in the panel"
     bl_options = {'REGISTER', 'UNDO'}
@@ -348,11 +348,11 @@ class L0CxRM_OT_adaptive_sync_node_inputs(bpy.types.Operator):
     @classmethod
     def poll(cls, context):
         obj = _get_active_mesh_object(context)
-        return obj is not None and obj.rm_adaptive_subdiv.node_group is not None
+        return obj is not None and obj.xxxl0c_multi_level_subdiv.node_group is not None
 
     def execute(self, context):
         obj = _get_active_mesh_object(context)
-        sync_node_inputs(obj.rm_adaptive_subdiv)
+        sync_node_inputs(obj.xxxl0c_multi_level_subdiv)
         return {'FINISHED'}
 
 

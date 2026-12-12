@@ -30,7 +30,7 @@ def _draw_node_inputs(layout, settings):
         box.label(text="No node group is set", icon='ERROR')
         return
     if node_inputs_out_of_sync(settings):
-        box.operator("l0cxrm_adaptive.sync_node_inputs", icon='FILE_REFRESH')
+        box.operator("xxxl0c_adaptive.sync_node_inputs", icon='FILE_REFRESH')
 
     current_panel = None
     col = box.column()
@@ -82,7 +82,7 @@ def _draw_common_settings(layout, obj, settings):
         attr_row.label(text=iface_("Attribute: {name}").format(name=LEVEL_ATTR_NAME))
     else:
         attr_row.label(text="Level attribute not created")
-        attr_row.operator("l0cxrm_adaptive.ensure_attribute", text="", icon='ADD')
+        attr_row.operator("xxxl0c_adaptive.ensure_attribute", text="", icon='ADD')
     if EDGE_LEVEL_ATTR_NAME in obj.data.attributes:
         col.label(text=iface_("Edge Overrides: {name}").format(name=EDGE_LEVEL_ATTR_NAME))
 
@@ -98,9 +98,9 @@ def _draw_common_settings(layout, obj, settings):
         col.label(text="Result: not generated", icon='INFO')
 
     row = col.row(align=True)
-    row.operator("l0cxrm_adaptive.generate", text="Generate / Update", icon='FILE_REFRESH')
-    row.operator("l0cxrm_adaptive.clear_output", text="", icon='X')
-    col.operator("l0cxrm_adaptive.apply", icon='SHAPEKEY_DATA')
+    row.operator("xxxl0c_adaptive.generate", text="Generate / Update", icon='FILE_REFRESH')
+    row.operator("xxxl0c_adaptive.clear_output", text="", icon='X')
+    col.operator("xxxl0c_adaptive.apply", icon='SHAPEKEY_DATA')
 
     if obj.mode == 'EDIT':
         col.label(text="Not available in Edit Mode", icon='INFO')
@@ -159,8 +159,8 @@ def _draw_common_settings(layout, obj, settings):
     box3.prop(settings, "live_update")
 
 
-class L0CxRM_PT_adaptive_subdiv_object(bpy.types.Panel):
-    bl_idname = "L0CxRM_PT_adaptive_subdiv_object"
+class L0CxRM_PT_multi_level_subdiv_object(bpy.types.Panel):
+    bl_idname = "L0CxRM_PT_multi_level_subdiv_object"
     bl_label = "[L0CxRM] Adaptive Subdivision"
     bl_space_type = 'PROPERTIES'
     bl_region_type = 'WINDOW'
@@ -172,11 +172,11 @@ class L0CxRM_PT_adaptive_subdiv_object(bpy.types.Panel):
 
     def draw(self, context):
         obj = context.active_object
-        settings = obj.rm_adaptive_subdiv
+        settings = obj.xxxl0c_multi_level_subdiv
         _draw_common_settings(self.layout, obj, settings)
 
 
-class L0CxRM_PT_adaptive_subdiv_modifier(bpy.types.Panel):
+class L0CxRM_PT_multi_level_subdiv_modifier(bpy.types.Panel):
     """モディファイアタブにも同じ設定を出す。
 
     表示用の Geometry Nodes モディファイア自体は内部用で、入力はすべて
@@ -184,7 +184,7 @@ class L0CxRM_PT_adaptive_subdiv_modifier(bpy.types.Panel):
     生成系モディファイアと同じ画面で設定をいじれるように、このパネルを置く。
     """
 
-    bl_idname = "L0CxRM_PT_adaptive_subdiv_modifier"
+    bl_idname = "L0CxRM_PT_multi_level_subdiv_modifier"
     bl_label = "[L0CxRM] Adaptive Subdivision"
     bl_space_type = 'PROPERTIES'
     bl_region_type = 'WINDOW'
@@ -196,11 +196,11 @@ class L0CxRM_PT_adaptive_subdiv_modifier(bpy.types.Panel):
 
     def draw(self, context):
         obj = context.active_object
-        _draw_common_settings(self.layout, obj, obj.rm_adaptive_subdiv)
+        _draw_common_settings(self.layout, obj, obj.xxxl0c_multi_level_subdiv)
 
 
-class L0CxRM_PT_adaptive_subdiv_view3d(bpy.types.Panel):
-    bl_idname = "L0CxRM_PT_adaptive_subdiv_view3d"
+class L0CxRM_PT_multi_level_subdiv_view3d(bpy.types.Panel):
+    bl_idname = "L0CxRM_PT_multi_level_subdiv_view3d"
     bl_label = "[L0CxRM] Adaptive Subdivision"
     bl_space_type = 'VIEW_3D'
     bl_region_type = 'UI'
@@ -212,22 +212,22 @@ class L0CxRM_PT_adaptive_subdiv_view3d(bpy.types.Panel):
 
     def draw(self, context):
         obj = context.active_object
-        settings = obj.rm_adaptive_subdiv
+        settings = obj.xxxl0c_multi_level_subdiv
         layout = self.layout
 
         if obj.mode == 'EDIT':
             layout.label(text="Set level on selected faces:")
             row = layout.row(align=True)
             for level in (0, 1, 2, 3):
-                op = row.operator("l0cxrm_adaptive.set_face_level", text=str(level))
+                op = row.operator("xxxl0c_adaptive.set_face_level", text=str(level))
                 op.level = level
             layout.label(text="0 keeps the original face")
             layout.label(text="Limit subdivision along selected edges:")
             row = layout.row(align=True)
             for level in (0, 1, 2):
-                op = row.operator("l0cxrm_adaptive.set_edge_level", text=str(level))
+                op = row.operator("xxxl0c_adaptive.set_edge_level", text=str(level))
                 op.level = level
-            op = row.operator("l0cxrm_adaptive.set_edge_level", text="Clear")
+            op = row.operator("xxxl0c_adaptive.set_edge_level", text="Clear")
             op.level = EDGE_LEVEL_NONE
             layout.label(text="Neighbors blend back gradually")
             layout.prop(settings, "edit_preview")
@@ -240,14 +240,14 @@ class L0CxRM_PT_adaptive_subdiv_view3d(bpy.types.Panel):
         layout.prop(settings, "enabled")
         col = layout.column()
         col.enabled = settings.enabled
-        col.operator("l0cxrm_adaptive.generate", text="Generate / Update", icon='FILE_REFRESH')
-        col.operator("l0cxrm_adaptive.apply", icon='SHAPEKEY_DATA')
+        col.operator("xxxl0c_adaptive.generate", text="Generate / Update", icon='FILE_REFRESH')
+        col.operator("xxxl0c_adaptive.apply", icon='SHAPEKEY_DATA')
 
 
 classes = (
-    L0CxRM_PT_adaptive_subdiv_object,
-    L0CxRM_PT_adaptive_subdiv_modifier,
-    L0CxRM_PT_adaptive_subdiv_view3d,
+    L0CxRM_PT_multi_level_subdiv_object,
+    L0CxRM_PT_multi_level_subdiv_modifier,
+    L0CxRM_PT_multi_level_subdiv_view3d,
 )
 
 

@@ -61,9 +61,9 @@ _REQUIRED_INPUT_NAMES = (
 _PREVIEW_SUBDIV_NODE_LABEL = "Edit Preview Subdivision"
 
 # ヘルパーに持ち主(オブジェクト名)を記録するキー。オブジェクトを複製すると
-# rm_adaptive_subdiv.output_object も表示用モディファイアの参照もコピーされ、
+# xxxl0c_multi_level_subdiv.output_object も表示用モディファイアの参照もコピーされ、
 # 複製元と複製先が1つのヘルパーを取り合ってしまうため、その検出に使う
-_HELPER_OWNER_KEY = "_l0cxrm_owner"
+_HELPER_OWNER_KEY = "_xxxl0c_owner"
 
 # 旧バージョンが使っていた表示用モディファイア名。残っていると入力ジオメトリを
 # 横取りして二重に細分化されるため、見つけ次第取り除く
@@ -462,7 +462,7 @@ def _restore_users(node_group):
         modifier = obj.modifiers.get(DISPLAY_MODIFIER_NAME)
         if modifier is None or modifier.type != 'NODES' or modifier.node_group != node_group:
             continue
-        helper = obj.rm_adaptive_subdiv.output_object
+        helper = obj.xxxl0c_multi_level_subdiv.output_object
         if helper is not None and not helper_is_foreign(obj, helper):
             _set_result_object(modifier, helper)
         obj.update_tag()
@@ -575,7 +575,7 @@ def compute_preview_level(obj):
     指定しただけで全体がそのレベルで細分化されて重くなるため、基準レベルを
     そのまま使う。
     """
-    return max(0, obj.rm_adaptive_subdiv.base_level)
+    return max(0, obj.xxxl0c_multi_level_subdiv.base_level)
 
 
 def current_preview_level(obj):
@@ -612,7 +612,7 @@ def sync_edit_preview(obj, force=False):
         # 旧構成の表示用グループ。次回の生成で組み直される
         return None
 
-    settings = obj.rm_adaptive_subdiv
+    settings = obj.xxxl0c_multi_level_subdiv
     use_preview = bool(settings.edit_preview)
     want_preview = use_preview and obj.mode == 'EDIT'
     was_preview = obj.name in _preview_synced_names

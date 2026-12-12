@@ -101,7 +101,7 @@ def _overlay_objects(context):
     for obj in getattr(context, "objects_in_mode", None) or ():
         if obj.type != 'MESH' or obj.mode != 'EDIT':
             continue
-        settings = obj.rm_adaptive_subdiv
+        settings = obj.xxxl0c_multi_level_subdiv
         if settings.enabled and settings.level_overlay and obj.visible_get(viewport=context.space_data):
             yield obj
 
@@ -112,7 +112,7 @@ def _get_cache(obj, face_shader, edge_shader):
         bm = bmesh.from_edit_mesh(obj.data)
     except ValueError:
         return None
-    base_level = obj.rm_adaptive_subdiv.base_level
+    base_level = obj.xxxl0c_multi_level_subdiv.base_level
     cache = _caches.get(obj.name)
     # depsgraph の通知を取りこぼしても、要素数か基準レベルが変われば作り直す
     if cache is None or cache.base_level != base_level or cache.counts != _mesh_counts(bm):
@@ -164,7 +164,7 @@ def _draw_view():
             cache = _get_cache(obj, face_shader, edge_shader)
             if cache is None:
                 continue
-            opacity = obj.rm_adaptive_subdiv.level_overlay_opacity
+            opacity = obj.xxxl0c_multi_level_subdiv.level_overlay_opacity
             with gpu.matrix.push_pop(), gpu.matrix.push_pop_projection():
                 gpu.matrix.multiply_matrix(obj.matrix_world)
 

@@ -89,8 +89,8 @@ def evaluate_upstream_mesh(context, src_obj):
         for modifier in list(temp_obj.modifiers)[boundary:]:
             temp_obj.modifiers.remove(modifier)
         # 設定ごと複製されるので、このコピーがライブ更新の対象に混ざらないよう切る
-        temp_obj.rm_adaptive_subdiv.enabled = False
-        temp_obj.rm_adaptive_subdiv.live_update = False
+        temp_obj.xxxl0c_multi_level_subdiv.enabled = False
+        temp_obj.xxxl0c_multi_level_subdiv.live_update = False
         temp_obj.update_tag()
         view_layer.update()
         depsgraph = context.evaluated_depsgraph_get()

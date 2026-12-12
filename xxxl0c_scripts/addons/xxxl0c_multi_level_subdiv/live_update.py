@@ -70,7 +70,7 @@ def _enabled_objects():
         # 評価用の一時オブジェクトは設定ごと複製されることがあるため名前でも弾く
         if obj.type != 'MESH' or obj.name.startswith(TEMP_OBJECT_PREFIX):
             continue
-        settings = obj.rm_adaptive_subdiv
+        settings = obj.xxxl0c_multi_level_subdiv
         if settings.enabled and settings.live_update:
             yield obj
 
@@ -154,7 +154,7 @@ def mark_dirty(obj, force=True):
     """
     if obj is None or not isinstance(obj, bpy.types.Object) or obj.type != 'MESH':
         return
-    settings = obj.rm_adaptive_subdiv
+    settings = obj.xxxl0c_multi_level_subdiv
     if not settings.enabled or not settings.live_update:
         return
     if obj.name in _regen_in_progress:
@@ -203,14 +203,14 @@ def last_warnings(obj):
 def _detach_duplicated_helpers():
     """オブジェクト複製で複製元のヘルパーを指してしまった参照を切る。
 
-    Shift+D や編集モードでの分離(P)では、rm_adaptive_subdiv の設定も表示用
+    Shift+D や編集モードでの分離(P)では、xxxl0c_multi_level_subdiv の設定も表示用
     モディファイアの参照もそのままコピーされるため、複製元と複製先が1つの
     ヘルパーを取り合う。放っておくと、後から生成した方の形が両方の表示に出る。
     """
     for obj in bpy.data.objects:
         if obj.type != 'MESH' or obj.name.startswith(TEMP_OBJECT_PREFIX):
             continue
-        settings = obj.rm_adaptive_subdiv
+        settings = obj.xxxl0c_multi_level_subdiv
         if not settings.enabled:
             continue
         if not display.helper_is_foreign(obj, settings.output_object):
@@ -338,7 +338,7 @@ def _process_dirty_objects():
         obj = bpy.data.objects.get(name)
         if obj is None or name.startswith(TEMP_OBJECT_PREFIX):
             continue
-        settings = obj.rm_adaptive_subdiv
+        settings = obj.xxxl0c_multi_level_subdiv
         if not settings.enabled or not settings.live_update or settings.node_group is None:
             continue
 
@@ -401,7 +401,7 @@ def _sync_all_node_inputs():
     for obj in bpy.data.objects:
         if obj.type != 'MESH' or obj.library is not None:
             continue
-        settings = obj.rm_adaptive_subdiv
+        settings = obj.xxxl0c_multi_level_subdiv
         if settings.enabled and settings.node_group is not None:
             sync_node_inputs(settings)
     return None

@@ -311,7 +311,7 @@ def _node_input_update(self, context):
 
 def _menu_value_items(self, context):
     obj = self.id_data
-    node_group = obj.rm_adaptive_subdiv.node_group if obj is not None else None
+    node_group = obj.xxxl0c_multi_level_subdiv.node_group if obj is not None else None
     names = get_menu_socket_items(node_group, self.name)
     items = [(name, name, "") for name in names] or [("", "(No options)", "")]
     _menu_items_cache[(node_group.name if node_group else "", self.name)] = items
@@ -320,13 +320,13 @@ def _menu_value_items(self, context):
 
 def _menu_value_get(self):
     obj = self.id_data
-    names = get_menu_socket_items(obj.rm_adaptive_subdiv.node_group, self.name)
+    names = get_menu_socket_items(obj.xxxl0c_multi_level_subdiv.node_group, self.name)
     return names.index(self.menu_name) if self.menu_name in names else 0
 
 
 def _menu_value_set(self, value):
     obj = self.id_data
-    names = get_menu_socket_items(obj.rm_adaptive_subdiv.node_group, self.name)
+    names = get_menu_socket_items(obj.xxxl0c_multi_level_subdiv.node_group, self.name)
     if 0 <= value < len(names):
         self.menu_name = names[value]
 
@@ -670,11 +670,11 @@ classes = (L0CxRMNodeInputValue, L0CxRMAdaptiveSubdivSettings)
 def register():
     for cls in classes:
         bpy.utils.register_class(cls)
-    bpy.types.Object.rm_adaptive_subdiv = bpy.props.PointerProperty(type=L0CxRMAdaptiveSubdivSettings)
+    bpy.types.Object.xxxl0c_multi_level_subdiv = bpy.props.PointerProperty(type=L0CxRMAdaptiveSubdivSettings)
 
 
 def unregister():
-    del bpy.types.Object.rm_adaptive_subdiv
+    del bpy.types.Object.xxxl0c_multi_level_subdiv
     _remove_range_properties()
     for cls in reversed(classes):
         bpy.utils.unregister_class(cls)

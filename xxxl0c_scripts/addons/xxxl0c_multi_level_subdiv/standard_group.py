@@ -12,7 +12,7 @@ from bpy.app.translations import pgettext_rpt as rpt_
 STANDARD_NODE_GROUP_NAME = "L0CxRM_AdaptiveSubdiv_Standard"
 
 # 自動生成したグループの印と構成の版。版が違えば組み直す
-_MARK_KEY = "_l0cxrm_standard"
+_MARK_KEY = "_xxxl0c_standard"
 _VERSION = 1
 
 # 標準ノードの Menu 入力の選択肢。ノード側の選択肢は Python から列挙できないため、

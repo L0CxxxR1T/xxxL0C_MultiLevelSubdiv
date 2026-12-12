@@ -22,44 +22,44 @@ from .properties import EDGE_LEVEL_ATTR_NAME, LEVEL_ATTR_NAME, node_input_overri
 
 # 領域分離で生じた境界(=縫合すべきレベル境界)と、口の中のような元々開いていた
 # 穴の境界とを区別するための一時エッジ属性名。最終出力には残さない
-_SEAM_CANDIDATE_LAYER = "_l0cxrm_adaptive_seam_candidate"
+_SEAM_CANDIDATE_LAYER = "_xxxl0c_adaptive_seam_candidate"
 
 # 遷移帯(高レベル側へ格上げして評価する低レベル面)のリング番号(0=遷移帯でない)を
 # 記録する一時フェイス属性名。GN評価後も生き残ることを確認済み。最終出力には残さない
-_BUFFER_RING_LAYER = "_l0cxrm_adaptive_buffer_ring"
+_BUFFER_RING_LAYER = "_xxxl0c_adaptive_buffer_ring"
 
 # 「文脈用スカート」(評価時にだけ隣接レベルの面を巻き込み、評価後に削除する面)かどうかを
 # 記録する一時フェイス属性名。GN評価後も生き残ることを確認済み。最終出力には残さない
-_SKIRT_LAYER = "_l0cxrm_adaptive_skirt"
+_SKIRT_LAYER = "_xxxl0c_adaptive_skirt"
 
 # 元メッシュでUVシームだったエッジ(両側の面でUVが食い違うエッジ)を記録する一時エッジ属性名。
 # 分離後は片側の面しか残らず判定できなくなるため、分離前に焼いておく。最終出力には残さない
-_UV_SEAM_LAYER = "_l0cxrm_adaptive_uv_seam"
+_UV_SEAM_LAYER = "_xxxl0c_adaptive_uv_seam"
 
 # 高レベル側の境界の中間点(溶解して低レベル側と同じ点数にする)を記録する一時頂点属性名。
 # index は remove_doubles で振り直されるため、属性でマークしておいて後からまとめて拾う
-_DISSOLVE_LAYER = "_l0cxrm_adaptive_dissolve"
+_DISSOLVE_LAYER = "_xxxl0c_adaptive_dissolve"
 
 # 低レベル側の境界エッジを分割してできた点を記録する一時頂点属性名。溶接後に五角形として
 # 残った面を、この点からV字に割る。溶接で相手の点に置き換わっても残るよう、両方に付ける
-_SPLIT_APEX_LAYER = "_l0cxrm_adaptive_split_apex"
+_SPLIT_APEX_LAYER = "_xxxl0c_adaptive_split_apex"
 
 # 段付き縫合で間引いた境界エッジに、縫合相手から見た実効レベルを記録する一時エッジ属性名。
 # 境界ループの抽出時にこの値をループのレベルとして扱う。最終出力には残さない
-_STEP_LEVEL_LAYER = "_l0cxrm_adaptive_step_level"
+_STEP_LEVEL_LAYER = "_xxxl0c_adaptive_step_level"
 
 # 領域の境界エッジに、向こう側の面のレベル+1(0=不明)を記録する一時エッジ属性名。
 # 1つの領域の境界が別々のレベルの相手と頂点だけで接していると8の字の1本の輪になるため、
 # 相手のレベルごとに輪を分けるのに使う。最終出力には残さない
-_OTHER_LEVEL_LAYER = "_l0cxrm_adaptive_other_level"
+_OTHER_LEVEL_LAYER = "_xxxl0c_adaptive_other_level"
 
 # 評価後の面がどのケージ面から生まれたかを記録する一時フェイス属性名。段付き縫合に
 # 失敗したとき、フォールバックさせるケージ面を特定するのに使う。最終出力には残さない
-_SRC_FACE_LAYER = "_l0cxrm_adaptive_src_face"
+_SRC_FACE_LAYER = "_xxxl0c_adaptive_src_face"
 
 # 評価後のエッジがどのケージ辺の上にあるか(ケージ辺index+1、面の内側に増えたエッジは0)を
 # 記録する一時エッジ属性名。辺レベルの上書きで間引く点を探すのに使う。最終出力には残さない
-_SRC_EDGE_LAYER = "_l0cxrm_adaptive_src_edge"
+_SRC_EDGE_LAYER = "_xxxl0c_adaptive_src_edge"
 
 
 class _StepFailed(Exception):

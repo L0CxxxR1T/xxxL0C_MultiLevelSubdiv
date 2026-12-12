@@ -21,7 +21,7 @@ from bpy.app.translations import pgettext_rpt as rpt_
 from .gn_eval import TEMP_OBJECT_PREFIX, evaluate_with_node_group
 
 # 出力頂点に焼くバインドの属性名。表示用ノードが読んだあと出力から取り除く
-BIND_PREFIX = "l0cxrm_bind_"
+BIND_PREFIX = "xxxl0c_bind_"
 BIND_A = BIND_PREFIX + "a"
 BIND_B = BIND_PREFIX + "b"
 BIND_C = BIND_PREFIX + "c"
@@ -30,7 +30,7 @@ BIND_OFFSET = BIND_PREFIX + "offset"
 # バインドしたときのプロキシの頂点数。表示時のプロキシと食い違えば(前段の構成が変わった等)追従しない
 BIND_COUNT = BIND_PREFIX + "count"
 
-_SRC_FACE_ATTR = "_l0cxrm_adaptive_proxy_src_face"
+_SRC_FACE_ATTR = "_xxxl0c_adaptive_proxy_src_face"
 
 
 def needs_binding(src_obj, settings):
