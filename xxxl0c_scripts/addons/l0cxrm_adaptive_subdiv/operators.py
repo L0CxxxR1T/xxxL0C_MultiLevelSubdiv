@@ -2,6 +2,7 @@
 
 import bpy
 
+from . import apply_shapes
 from . import core
 from . import display
 from .properties import EDGE_LEVEL_ATTR_NAME, EDGE_LEVEL_NONE, LEVEL_ATTR_NAME, sync_node_inputs
@@ -107,6 +108,73 @@ class L0CxRM_OT_adaptive_generate(bpy.types.Operator):
         return {'FINISHED'}
 
 
+def _remove_output(src_obj):
+    """表示用モディファイアと生成結果を取り除く。複製元のヘルパーなら参照だけ外して True を返す。"""
+    settings = src_obj.rm_adaptive_subdiv
+    display.remove_display_modifier(src_obj)
+
+    helper = settings.output_object
+    foreign = False
+    if helper is not None and helper.name in bpy.data.objects:
+        foreign = display.helper_is_foreign(src_obj, helper)
+        if not foreign:
+            mesh = helper.data
+            bpy.data.objects.remove(helper)
+            if mesh is not None and mesh.users == 0:
+                bpy.data.meshes.remove(mesh)
+
+    settings.output_object = None
+    return foreign
+
+
+class L0CxRM_OT_adaptive_apply(bpy.types.Operator):
+    bl_idname = "l0cxrm_adaptive.apply"
+    bl_label = "適用（シェイプキーを保持）"
+    bl_description = (
+        "細分化結果を実際のメッシュに変換し、シェイプキーの形・値・ドライバーを引き継ぎます。"
+        "これより上にある有効なモディファイアも一緒に適用しますが、アーマチュアは残します。"
+        "適用後は「有効」がオフになります"
+    )
+    bl_options = {'REGISTER', 'UNDO'}
+
+    @classmethod
+    def poll(cls, context):
+        obj = _get_active_mesh_object(context)
+        if obj is None or obj.mode != 'OBJECT':
+            return False
+        if not obj.is_editable or not obj.data.is_editable:
+            cls.poll_message_set("リンクされたデータには適用できません")
+            return False
+        if obj.modifiers.get(display.DISPLAY_MODIFIER_NAME) is None:
+            cls.poll_message_set("先に「生成 / 更新」を実行してください")
+            return False
+        return obj.rm_adaptive_subdiv.node_group is not None
+
+    def execute(self, context):
+        from . import live_update
+
+        src_obj = _get_active_mesh_object(context)
+        settings = src_obj.rm_adaptive_subdiv
+        sync_node_inputs(settings)
+
+        with live_update.suspend_handler():
+            try:
+                warnings, key_count = apply_shapes.apply_with_shape_keys(context, src_obj, settings)
+            except RuntimeError as exc:
+                self.report({'ERROR'}, str(exc))
+                return {'CANCELLED'}
+            # 有効なままだと、次に編集モードを抜けたとき適用済みのメッシュがもう一度細分化される
+            settings.enabled = False
+            _remove_output(src_obj)
+        live_update.forget(src_obj)
+
+        for warning in warnings:
+            self.report({'WARNING'}, warning)
+        suffix = f"（シェイプキー {key_count} 個を保持）" if key_count else ""
+        self.report({'INFO'}, f"'{src_obj.name}' に細分化結果を適用しました{suffix}")
+        return {'FINISHED'}
+
+
 class L0CxRM_OT_adaptive_clear_output(bpy.types.Operator):
     bl_idname = "l0cxrm_adaptive.clear_output"
     bl_label = "結果を削除"
@@ -124,23 +192,8 @@ class L0CxRM_OT_adaptive_clear_output(bpy.types.Operator):
         )
 
     def execute(self, context):
-        src_obj = _get_active_mesh_object(context)
-        settings = src_obj.rm_adaptive_subdiv
-
-        display.remove_display_modifier(src_obj)
-
-        helper = settings.output_object
-        if helper is not None and helper.name in bpy.data.objects:
-            if display.helper_is_foreign(src_obj, helper):
-                # 複製元のヘルパー。参照を外すだけで実体は消さない
-                self.report({'INFO'}, "複製元の生成結果を参照していたため、参照のみ解除しました")
-            else:
-                mesh = helper.data
-                bpy.data.objects.remove(helper)
-                if mesh is not None and mesh.users == 0:
-                    bpy.data.meshes.remove(mesh)
-
-        settings.output_object = None
+        if _remove_output(_get_active_mesh_object(context)):
+            self.report({'INFO'}, "複製元の生成結果を参照していたため、参照のみ解除しました")
         return {'FINISHED'}
 
 
@@ -279,6 +332,7 @@ class L0CxRM_OT_adaptive_sync_node_inputs(bpy.types.Operator):
 
 classes = (
     L0CxRM_OT_adaptive_generate,
+    L0CxRM_OT_adaptive_apply,
     L0CxRM_OT_adaptive_sync_node_inputs,
     L0CxRM_OT_adaptive_clear_output,
     L0CxRM_OT_adaptive_ensure_attribute,

@@ -13,7 +13,7 @@
   bpy.app.timers で少し遅らせてから(デバウンス)まとめて行う。
 - **取りこぼし対策**: ハンドラは @persistent で登録する(でないとファイルを開いた時点で
   外れ、以後自動更新もプレビュー同期も動かなくなる)。加えて、再生成中に呼ばれる
-  view_layer.update() はハンドラをその場で再入させるため、その間は _suspend_handler()
+  view_layer.update() はハンドラをその場で再入させるため、その間は suspend_handler()
   で無視する。タイマー実行中に積まれた分は、タイマー自身が最後に拾い直す。
 """
 
@@ -54,7 +54,7 @@ _last_object_count = -1
 
 
 @contextmanager
-def _suspend_handler():
+def suspend_handler():
     """この中で起きた depsgraph 更新をハンドラに拾わせない。"""
     global _handler_depth
     _handler_depth += 1
@@ -129,7 +129,7 @@ def _mesh_signature(obj):
     評価した結果」。これで前段のモディファイアの設定変更も検知できる。前段が
     1つも無ければ生メッシュをそのまま見るので、その場合の追加コストは無い。
     """
-    with _suspend_handler():
+    with suspend_handler():
         upstream = evaluate_upstream_mesh(bpy.context, obj)
     mesh = upstream if upstream is not None else obj.data
     try:
@@ -178,6 +178,16 @@ def note_built(obj, warnings=None):
     except Exception as exc:
         print(f"[L0CxRM: Adaptive Subdiv] シグネチャの計算に失敗しました('{obj.name}'): {exc}")
         _last_built_signature.pop(obj.name, None)
+
+
+def forget(obj):
+    """適用などで対象から外れたオブジェクトの、再生成待ちとビルドの記録を捨てる。"""
+    for names in (
+        _dirty_object_names, _forced_object_names, _editing_object_names, _deferred_forced_names,
+    ):
+        names.discard(obj.name)
+    _last_built_signature.pop(obj.name, None)
+    _last_warnings.pop(obj.name, None)
 
 
 def last_warnings(obj):
@@ -351,7 +361,7 @@ def _process_dirty_objects():
 
         _regen_in_progress.add(name)
         try:
-            with _suspend_handler():
+            with suspend_handler():
                 sync_node_inputs(settings)
                 result = core.build_adaptive_mesh(context, obj, settings)
                 apply_build_result(context, obj, settings, result)

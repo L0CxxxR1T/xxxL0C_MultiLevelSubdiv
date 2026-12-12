@@ -2038,8 +2038,12 @@ def _gap_faces(levels, vertex_faces):
     return faces
 
 
-def build_adaptive_mesh(context, src_obj, settings):
-    """settingsに基づいてsrc_objから可変細分化メッシュを構築する。BuildResultを返す。"""
+def build_adaptive_mesh(context, src_obj, settings, bind_level=None):
+    """settingsに基づいてsrc_objから可変細分化メッシュを構築する。BuildResultを返す。
+
+    bind_level を渡すと、追従の設定に関係なくそのレベルのプロキシへ必ずバインドし、
+    できなければ RuntimeError にする。
+    """
     node_group = settings.node_group
     if node_group is None:
         raise RuntimeError("ノードグループが設定されていません")
@@ -2115,7 +2119,16 @@ def build_adaptive_mesh(context, src_obj, settings):
                         raise RuntimeError(f"段付き縫合に失敗しました: {exc.reason}") from exc
                 forced_faces |= new_faces
                 continue
-            if needs_binding(src_obj, settings):
+            if bind_level is not None:
+                try:
+                    bind_to_proxy(
+                        context, result.mesh, src_mesh, bind_level, vert_src_faces,
+                        node_group, socket_overrides,
+                    )
+                except RuntimeError:
+                    bpy.data.meshes.remove(result.mesh)
+                    raise
+            elif needs_binding(src_obj, settings):
                 try:
                     bind_to_proxy(
                         context, result.mesh, src_mesh, settings.deform_level, vert_src_faces,

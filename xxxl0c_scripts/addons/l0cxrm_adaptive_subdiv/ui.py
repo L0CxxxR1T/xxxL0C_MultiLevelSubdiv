@@ -94,6 +94,7 @@ def _draw_common_settings(layout, obj, settings):
     row = col.row(align=True)
     row.operator("l0cxrm_adaptive.generate", text="生成 / 更新", icon='FILE_REFRESH')
     row.operator("l0cxrm_adaptive.clear_output", text="", icon='X')
+    col.operator("l0cxrm_adaptive.apply", icon='SHAPEKEY_DATA')
 
     if obj.mode == 'EDIT':
         col.label(text="編集モード中は生成できません", icon='INFO')
@@ -232,6 +233,7 @@ class L0CxRM_PT_adaptive_subdiv_view3d(bpy.types.Panel):
         col = layout.column()
         col.enabled = settings.enabled
         col.operator("l0cxrm_adaptive.generate", text="生成 / 更新", icon='FILE_REFRESH')
+        col.operator("l0cxrm_adaptive.apply", icon='SHAPEKEY_DATA')
 
 
 classes = (

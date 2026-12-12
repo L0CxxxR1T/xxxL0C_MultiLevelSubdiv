@@ -14,9 +14,10 @@
 """
 
 import bpy
+import numpy as np
 from mathutils import bvhtree, geometry
 
-from .gn_eval import evaluate_with_node_group
+from .gn_eval import TEMP_OBJECT_PREFIX, evaluate_with_node_group
 
 # 出力頂点に焼くバインドの属性名。表示用ノードが読んだあと出力から取り除く
 BIND_PREFIX = "l0cxrm_bind_"
@@ -76,6 +77,41 @@ def _barycentric(point, a, b, c):
     return (1.0 - v - w, v, w)
 
 
+def _clear_shape_keys(mesh):
+    """mesh のシェイプキーを消し、頂点を元の座標のまま残す。"""
+    if mesh.shape_keys is None:
+        return
+    coords = np.empty(len(mesh.vertices) * 3, dtype=np.float32)
+    mesh.vertices.foreach_get("co", coords)
+    temp_obj = bpy.data.objects.new(TEMP_OBJECT_PREFIX + "KeyClearTMP", mesh)
+    try:
+        temp_obj.shape_key_clear()
+    finally:
+        bpy.data.objects.remove(temp_obj)
+    mesh.vertices.foreach_set("co", coords)
+
+
+def evaluate_proxy(context, src_mesh, level, node_group, socket_overrides):
+    """src_mesh を生成と同じ細分化グループで level まで一律に細分化したプロキシを返す。
+
+    戻り値の Mesh は呼び出し側が bpy.data.meshes.remove() で解放すること。
+    """
+    proxy_input = src_mesh.copy()
+    try:
+        # 複製にはシェイプキーも付いてくる。残すと今の値で変形したプロキシになり、
+        # 変形前の形で作った生成結果とずれたままバインドされる
+        _clear_shape_keys(proxy_input)
+        attr = proxy_input.attributes.get(_SRC_FACE_ATTR) or proxy_input.attributes.new(
+            _SRC_FACE_ATTR, 'INT', 'FACE'
+        )
+        attr.data.foreach_set("value", range(len(proxy_input.polygons)))
+        return evaluate_with_node_group(
+            context, proxy_input, node_group, level, None, socket_overrides
+        )
+    finally:
+        bpy.data.meshes.remove(proxy_input)
+
+
 def bind_to_proxy(context, out_mesh, src_mesh, level, vert_src_faces, node_group, socket_overrides):
     """out_mesh の各頂点をプロキシへバインドし、属性として書き込む。
 
@@ -84,18 +120,7 @@ def bind_to_proxy(context, out_mesh, src_mesh, level, vert_src_faces, node_group
     vert_src_faces は出力頂点ごとの「元になったケージ面 index の集合」。最寄りの三角形が
     別の場所(薄い部分の裏側など)を指したときは、元のケージ面から出来た三角形の中で探し直す。
     """
-    proxy_input = src_mesh.copy()
-    try:
-        attr = proxy_input.attributes.get(_SRC_FACE_ATTR) or proxy_input.attributes.new(
-            _SRC_FACE_ATTR, 'INT', 'FACE'
-        )
-        for poly in proxy_input.polygons:
-            attr.data[poly.index].value = poly.index
-        proxy = evaluate_with_node_group(
-            context, proxy_input, node_group, level, None, socket_overrides
-        )
-    finally:
-        bpy.data.meshes.remove(proxy_input)
+    proxy = evaluate_proxy(context, src_mesh, level, node_group, socket_overrides)
 
     try:
         positions = [v.co.copy() for v in proxy.vertices]
@@ -162,6 +187,51 @@ def bind_to_proxy(context, out_mesh, src_mesh, level, vert_src_faces, node_group
         )
     finally:
         bpy.data.meshes.remove(proxy)
+
+
+def _read_array(collection, field, width, dtype):
+    values = np.empty(len(collection) * width, dtype=dtype)
+    collection.foreach_get(field, values)
+    return values.reshape(-1, width) if width > 1 else values
+
+
+def _normalized(vectors):
+    length = np.linalg.norm(vectors, axis=1, keepdims=True)
+    return np.divide(vectors, length, out=np.zeros_like(vectors), where=length > 1e-12)
+
+
+def positions_from_proxy(bound_mesh, proxy):
+    """bound_mesh に焼いたバインドと変形後の proxy から、各頂点の位置 (N, 3) を組み立てる。
+
+    計算手順は _frame と同じにすること。
+    """
+    attributes = bound_mesh.attributes
+    a, b, c = (
+        _read_array(attributes[name].data, "value", 1, np.int32) for name in (BIND_A, BIND_B, BIND_C)
+    )
+    weights = _read_array(attributes[BIND_WEIGHTS].data, "vector", 3, np.float32).astype(np.float64)
+    offset = _read_array(attributes[BIND_OFFSET].data, "vector", 3, np.float32).astype(np.float64)
+    positions = _read_array(proxy.vertices, "co", 3, np.float32).astype(np.float64)
+    normals = _read_array(proxy.vertex_normals, "vector", 3, np.float32).astype(np.float64)
+
+    def weighted(values):
+        return values[a] * weights[:, 0:1] + values[b] * weights[:, 1:2] + values[c] * weights[:, 2:3]
+
+    normal = _normalized(weighted(normals))
+    edge = positions[b] - positions[a]
+    tangent = _normalized(edge - normal * np.sum(normal * edge, axis=1, keepdims=True))
+    bitangent = np.cross(normal, tangent)
+    return (
+        weighted(positions)
+        + tangent * offset[:, 0:1] + bitangent * offset[:, 1:2] + normal * offset[:, 2:3]
+    )
+
+
+def remove_binding(mesh):
+    """焼いたバインドの属性を取り除く。"""
+    names = [attr.name for attr in mesh.attributes if attr.name.startswith(BIND_PREFIX)]
+    for name in names:
+        mesh.attributes.remove(mesh.attributes[name])
 
 
 def has_binding(mesh):

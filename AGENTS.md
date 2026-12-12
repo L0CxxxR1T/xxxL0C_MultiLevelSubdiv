@@ -72,6 +72,7 @@ C:/Program Files (x86)/Steam/steamapps/common/Blender/blender.exe
 | `deform_bind.py` | シェイプキーや前段のアーマチュアへの追従 |
 | `gn_eval.py` | 一時オブジェクトで層1を評価して確定Meshを返す |
 | `core.py` | `build_adaptive_mesh()`。レベル解決から縫合までのパイプライン |
+| `apply_shapes.py` | シェイプキーを保持したまま、結果を元のメッシュへ書き込む適用処理 |
 | `display.py` | 結果を持つヘルパーオブジェクト、表示用GNモディファイア、編集プレビュー |
 | `operators.py` | オペレーターと、生成結果の反映`apply_build_result()` |
 | `live_update.py` | 自動更新 |
@@ -112,6 +113,8 @@ C:/Program Files (x86)/Steam/steamapps/common/Blender/blender.exe
 - `bmesh.ops.*`は直接触っていない要素の参照も無効化しうる（`ReferenceError`）。輪の情報はindexで持ち、使う直前に`ensure_lookup_table()`し直す。
 - `copy_from()`（BMVert/BMEdge/BMFace/BMLoop）はコピー先のPython参照を無効化する（5.2で実測）。面は`bm.faces.new(verts, example)`で属性を渡し、ループやエッジはコピー後に`face.loops[i]`や`bm.edges.get()`で引き直す。
 - 領域単位の作り替えは、`bm_all`に入れる前の領域メッシュ上で行う。`bm_all`で要素を消すと、後から`from_mesh`で足した要素が空いた枠に入って並びが崩れうる（BMeshのメモリプールは空き枠を再利用する。未実測）。
+- `Mesh.copy()`はシェイプキーも複製する。一時オブジェクトで評価すると今の値で変形した形になるので、変形前の形が要るときはキーを消してから評価する。
+- `bmesh`の`to_mesh()`は、書き込み先のシェイプキーのデータブロックを残して頂点数だけ合わせる（値・ドライバー・外からの参照は残る。5.2.5で実測）。各キーの形は基準の座標で埋まるので、後から書き込む。
 - `bpy.app.handlers`のハンドラには`@bpy.app.handlers.persistent`を付ける。付けないとファイル読み込み時に外れる。`bpy.app.timers`も読み込みで落ちるので、読み込み後に登録し直す。
 - `view_layer.update()`は`depsgraph_update_post`ハンドラをその場で同期的に呼ぶ。ハンドラ内で`bpy.app.timers.is_registered()`を見ると実行中のタイマー自身が「登録済み」と答え、そこでの登録要求が黙って捨てられる。
 
