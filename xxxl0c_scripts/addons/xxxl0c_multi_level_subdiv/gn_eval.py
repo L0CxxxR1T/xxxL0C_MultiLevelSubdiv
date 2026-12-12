@@ -8,10 +8,10 @@ RM_SubdivisionSurface (4.1+) は改造せずそのまま「各レベル領域の
 import bpy
 from bpy.app.translations import pgettext_rpt as rpt_
 
-TEMP_COLLECTION_NAME = "L0CxRM_AdaptiveSubdiv_TMP"
+TEMP_COLLECTION_NAME = "xxxL0C_MultiLevelSubdiv_TMP"
 
 # 評価用の一時オブジェクト名の接頭辞。ライブ更新の対象から除外するのに使う
-TEMP_OBJECT_PREFIX = "L0CxRM_AdaptiveSubdiv_"
+TEMP_OBJECT_PREFIX = "xxxL0C_MultiLevelSubdiv_"
 
 # テンプレートモディファイアから引き継ぐソケット名（既存の縮み補正・クリース・
 # スムーズ設定には手を入れないという仕様の非目標を守るため）
@@ -126,13 +126,13 @@ def evaluate_with_node_group(context, mesh, node_group, level, template_modifier
         scene.collection.children.link(temp_coll)
         linked_here = True
 
-    temp_obj = bpy.data.objects.new("L0CxRM_AdaptiveSubdiv_EvalTMP", mesh)
+    temp_obj = bpy.data.objects.new("xxxL0C_MultiLevelSubdiv_EvalTMP", mesh)
     temp_obj.hide_select = True
     temp_coll.objects.link(temp_obj)
 
     # ソケット設定で失敗しても一時オブジェクトを残さないよう、ここから finally で片付ける
     try:
-        modifier = temp_obj.modifiers.new(name="L0CxRM_AdaptiveSubdiv_Eval", type='NODES')
+        modifier = temp_obj.modifiers.new(name="xxxL0C_MultiLevelSubdiv_Eval", type='NODES')
         modifier.node_group = node_group
 
         # Blender 5.x では入力値へのアクセスは modifier[identifier]（IDProperty）ではなく
@@ -173,7 +173,7 @@ def evaluate_with_node_group(context, mesh, node_group, level, template_modifier
                 # 生成自体は続行できるので、気づけるように知らせるだけに留める
                 print(
                     rpt_(
-                        "[L0CxRM: Adaptive Subdiv] Node group '{name}' has no input socket '{socket}', "
+                        "[xxxL0C: Multi-level Subdiv] Node group '{name}' has no input socket '{socket}', "
                         "so that setting is ignored"
                     ).format(name=node_group.name, socket=socket_name)
                 )

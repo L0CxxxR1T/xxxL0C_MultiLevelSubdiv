@@ -1,14 +1,14 @@
 # ARCHITECTURE.md
 
-アドオン`l0cxrm_adaptive_subdiv`の各モジュールの設計判断と、縫合パイプラインの要点。用語と全体像は`AGENTS.md`、経緯は`SPEC_face_level_subdivision.md`にある。
+アドオン`xxxl0c_multi_level_subdiv`の各モジュールの設計判断と、縫合パイプラインの要点。用語と全体像は`AGENTS.md`、経緯は`SPEC_face_level_subdivision.md`にある。
 
 ## モジュール
 
 ### properties.py
 
-設定は`Object.rm_adaptive_subdiv`（`L0CxRMAdaptiveSubdivSettings`）。`LEVEL_ATTR_NAME` / `DEFAULT_NODE_GROUP_NAME`定数もここにある。各プロパティの`update`コールバックが`live_update.mark_dirty`を呼ぶ。`engine`（ノードグループ / 標準ノード）は`node_group`から算出するget/set。「有効」にした時点で`node_group`が未設定なら標準ノードを選び、設定済みのグループは変えない。`DEFAULT_NODE_GROUP_NAME`は「ノードグループ」へ切り替えたときにだけ使う。
+設定は`Object.xxxl0c_multi_level_subdiv`（`XXXL0CMultiLevelSubdivSettings`）。`LEVEL_ATTR_NAME` / `DEFAULT_NODE_GROUP_NAME`定数もここにある。各プロパティの`update`コールバックが`live_update.mark_dirty`を呼ぶ。`engine`（ノードグループ / 標準ノード）は`node_group`から算出するget/set。「有効」にした時点で`node_group`が未設定なら標準ノードを選び、設定済みのグループは変えない。`DEFAULT_NODE_GROUP_NAME`は「ノードグループ」へ切り替えたときにだけ使う。
 
-パネルのノード設定は`node_inputs`（`L0CxRMNodeInputValue`のコレクション、ソケット名がキー）に持つ。細分化グループのインターフェースからレベル以外の入力（`node_input_sockets()`、除外は`LEVEL_SOCKET_NAMES`）を読んでパネルに並べる。
+パネルのノード設定は`node_inputs`（`XXXL0CNodeInputValue`のコレクション、ソケット名がキー）に持つ。細分化グループのインターフェースからレベル以外の入力（`node_input_sockets()`、除外は`LEVEL_SOCKET_NAMES`）を読んでパネルに並べる。
 
 - 型はFloat / Int / Bool / Menuだけ。Menuは選択肢がグループごとに変わるので、indexではなく項目名（`menu_name`）で持つ。
 - 数値の範囲とサブタイプはRNAの定義に固定され、ソケットごとに変えられない。そこで(型, 最小, 最大, サブタイプ)の組ごとに、置き場を読み書きするだけのプロパティ`range_value_<n>`をクラスへ後から足してパネルに出す（`ensure_range_property()`）。同期時に用意し、無ければ範囲なしの置き場で描く。
@@ -18,7 +18,7 @@
 
 ### standard_group.py
 
-標準の`Subdivision Surface`ノードを包んだグループ`L0CxRM_AdaptiveSubdiv_Standard`を生成する。既定の細分化エンジンで、有効化したときかパネルで「標準ノード」を選んだときに使われる。
+標準の`Subdivision Surface`ノードを包んだグループ`xxxL0C_MultiLevelSubdiv_Standard`を生成する。既定の細分化エンジンで、有効化したときかパネルで「標準ノード」を選んだときに使われる。
 
 - レベルは`Level`入力に書く。
 - クリースはRMと同じく、`crease_edge` / `crease_vert`属性に掛ける強度として外に出す。
@@ -30,7 +30,7 @@
 
 1. 生成時に、ケージを生成と同じ細分化グループ・ノード設定で`deform_level`まで一律細分化した「プロキシ」を作る。
 2. 出力の各頂点をプロキシ上の最寄りの三角形へバインドする（3頂点のindexと重み、補間した頂点法線と辺の向きで作る局所座標系でのずれ）。最寄りの三角形が元のケージ面と違う場所を指したら、元の面から出来た三角形の中で探し直す（薄い部分の裏側に吸われないように）。
-3. 結果をヘルパーの頂点属性`l0cxrm_bind_*`に焼く。表示用ノードが毎フレーム、変形後のケージから同じプロキシを作って位置を組み立て直す。
+3. 結果をヘルパーの頂点属性`xxxl0c_bind_*`に焼く。表示用ノードが毎フレーム、変形後のケージから同じプロキシを作って位置を組み立て直す。
 
 プロキシの入力からはシェイプキーを消す（`evaluate_proxy()`）。残すと、値が0以外のときに生成したバインドがずれる。`positions_from_proxy()`は、表示用ノードと同じ組み立てをnumpyで行う適用処理用の関数。
 
@@ -38,7 +38,7 @@
 
 ### gn_eval.py
 
-`evaluate_with_node_group()`は、一時コレクション`L0CxRM_AdaptiveSubdiv_TMP`上の一時オブジェクトで層1を評価し、確定Meshを返す。
+`evaluate_with_node_group()`は、一時コレクション`xxxL0C_MultiLevelSubdiv_TMP`上の一時オブジェクトで層1を評価し、確定Meshを返す。
 
 - ソケットはidentifierをハードコードせず、名前から都度引く。
 - レベルは`Viewport` / `Render`（RM）か`Level`（標準ノードのラッパー）に書く。
@@ -59,7 +59,7 @@
 
 ### apply_shapes.py
 
-`l0cxrm_adaptive.apply`の本体。Blender標準の適用はシェイプキー付きのメッシュに使えないので、結果を元のメッシュへ直接書き込む。
+`xxxl0c_adaptive.apply`の本体。Blender標準の適用はシェイプキー付きのメッシュに使えないので、結果を元のメッシュへ直接書き込む。
 
 1. シェイプキーとアーマチュアを外した複製から、基準の形で1回だけ生成する。シェイプごとに生成すると、縫合の対応付けや溶接が形によって変わり、頂点の並びが揃わないことがある。
 2. 生成結果をプロキシへバインドし（レベルは`deform_level`と使用中の最大レベルの大きい方、最大レベル側は4まで）、各シェイプの形のプロキシから頂点の位置を求める。基準との差分で足すので、動かない頂点は基準と同じ座標になる。
@@ -69,7 +69,7 @@
 
 ### display.py
 
-結果は「どのコレクションにもリンクしないヘルパーオブジェクト」に持たせ、元オブジェクトには表示用GNモディファイアを付けて表示する。ヘルパーには持ち主の名前を`_l0cxrm_owner`に記録し、複製時の取り違え検出に使う。
+結果は「どのコレクションにもリンクしないヘルパーオブジェクト」に持たせ、元オブジェクトには表示用GNモディファイアを付けて表示する。ヘルパーには持ち主の名前を`_xxxl0c_owner`に記録し、複製時の取り違え検出に使う。
 
 表示用グループの中身は`Switch`で2系統に分かれる。
 
@@ -78,13 +78,13 @@
 
 `Edit Preview` / `Preview Level`入力は`sync_edit_preview()`が書く。GN側に編集モード判定が無いため、Pythonから制御している。書くのは編集モードを出入りした瞬間だけで、編集中にレベル属性をいじっても表示は動かさない（`force=True`のときだけ継続中も再計算する）。
 
-表示用グループは埋め込む細分化グループごとに分かれる（`L0CxRM_AdaptiveSubdiv_Display_<グループ名>`）。細分化グループのレベル以外の入力はすべて表示用グループの入力として外に出し、編集プレビューと変形のプロキシの両方に繋ぐ。ノード設定は`sync_edit_preview()`が書き込む。
+表示用グループは埋め込む細分化グループごとに分かれる（`xxxL0C_MultiLevelSubdiv_Display_<グループ名>`）。細分化グループのレベル以外の入力はすべて表示用グループの入力として外に出し、編集プレビューと変形のプロキシの両方に繋ぐ。ノード設定は`sync_edit_preview()`が書き込む。
 
 表示用グループを組み直すとインターフェースが作り直され、同じグループを共有する全モディファイアの入力値が外れる。`_restore_users()`で結果オブジェクトとノード設定を張り直す（これが無いと他のオブジェクトの表示が消えていた）。
 
 ### operators.py
 
-`l0cxrm_adaptive.generate` / `apply` / `clear_output` / `ensure_attribute` / `set_face_level` / `set_edge_level`。`apply_build_result()`が手動生成とライブ更新に共通の反映処理。`generate`は編集モード中は`poll`で無効にしてある（`mesh.attributes`が読めず、全面が基準レベルへ落ちるため）。`ensure_attribute`は属性が無いときだけ全面を`-1`（指定なし）で作り、既にある値は変えない。
+`xxxl0c_adaptive.generate` / `apply` / `clear_output` / `ensure_attribute` / `set_face_level` / `set_edge_level`。`apply_build_result()`が手動生成とライブ更新に共通の反映処理。`generate`は編集モード中は`poll`で無効にしてある（`mesh.attributes`が読めず、全面が基準レベルへ落ちるため）。`ensure_attribute`は属性が無いときだけ全面を`-1`（指定なし）で作り、既にある値は変えない。
 
 bmeshを経由した結果メッシュには、頂点グループの重みは残るが名前が残らない。名前が無いと表示用モディファイアを適用したときに元オブジェクトの頂点グループへ書き戻されないので、`apply_build_result()`がヘルパーに元オブジェクトと同じ順で頂点グループを作り直す。重みが指すのはグループの番号なので、順番を変えると別のグループに入る。
 
@@ -122,15 +122,15 @@ Object Properties / モディファイア / View3D Nパネルの3箇所に同じ
 
 ### 文脈スカート（`context_skirt_rings`、既定2）
 
-領域を切り出して単独評価すると、切り口がCatmull-Clarkにとって本物の開境界になり、切り口付近の形が全体での見え方からずれる。評価時にだけ隣接レベルの面を数リング巻き込み、評価後に切り捨てる（一時面属性`_l0cxrm_adaptive_skirt`）。無効にすると顎や後頭部が折れ曲がる。
+領域を切り出して単独評価すると、切り口がCatmull-Clarkにとって本物の開境界になり、切り口付近の形が全体での見え方からずれる。評価時にだけ隣接レベルの面を数リング巻き込み、評価後に切り捨てる（一時面属性`_xxxl0c_adaptive_skirt`）。無効にすると顎や後頭部が折れ曲がる。
 
 ### naked edgeの除外
 
-分離前に「2面リンクだったか」を一時エッジ属性`_l0cxrm_adaptive_seam_candidate`に焼いておき、元から開いていたエッジ（Suzanneの口の縁など）を縫合対象から外す。外さないと無関係な断片同士を縫合して非多様体になる。
+分離前に「2面リンクだったか」を一時エッジ属性`_xxxl0c_adaptive_seam_candidate`に焼いておき、元から開いていたエッジ（Suzanneの口の縁など）を縫合対象から外す。外さないと無関係な断片同士を縫合して非多様体になる。
 
 ### 境界ループは相手のレベルごとに分ける
 
-分離時に一時エッジ属性`_l0cxrm_adaptive_other_level`（向こう側の面のレベル+1）を焼き、`_extract_boundary_loops` / `_region_boundary_components`は同じ値のエッジだけを辿る。L0とL2がL1を挟んで頂点だけで接すると、L1の境界がその頂点で8の字の1本になって組が作れず、穴が開いていた（`Suzanne_L0CxRM_LevelNormalize`）。分ければそれぞれ通常の差1で縫える。
+分離時に一時エッジ属性`_xxxl0c_adaptive_other_level`（向こう側の面のレベル+1）を焼き、`_extract_boundary_loops` / `_region_boundary_components`は同じ値のエッジだけを辿る。L0とL2がL1を挟んで頂点だけで接すると、L1の境界がその頂点で8の字の1本になって組が作れず、穴が開いていた（`Suzanne_L0CxRM_LevelNormalize`）。分ければそれぞれ通常の差1で縫える。
 
 縫合は高いレベルの組から順に行う。共有頂点の位置を上の組で先に決め、下の組はそれを高レベル側の位置として読む。
 
@@ -142,13 +142,13 @@ Object Properties / モディファイア / View3D Nパネルの3箇所に同じ
 
 ### 境界の割り方（`boundary_method`）
 
-- 既定の`DISSOLVE_HIGH`（`_stitch_dissolve_high`）は低レベル側を分割しない。高レベル側の中間点に一時頂点属性`_l0cxrm_adaptive_dissolve`で印を付け、`remove_doubles`の後にまとめて溶解する。低レベル側の面が四角のまま残り、境界に三角形が均等に並ぶ（`Debug_Cube_Prefer`と完全一致）。
+- 既定の`DISSOLVE_HIGH`（`_stitch_dissolve_high`）は低レベル側を分割しない。高レベル側の中間点に一時頂点属性`_xxxl0c_adaptive_dissolve`で印を付け、`remove_doubles`の後にまとめて溶解する。低レベル側の面が四角のまま残り、境界に三角形が均等に並ぶ（`Debug_Cube_Prefer`と完全一致）。
 - `SUBDIVIDE_LOW`（`_stitch_subdivide_low`）は従来の「低レベル側を分割してN-gon化し、三角面化」。曲率の高い境界ではこちらの方が三角形の品質が良いことがある。
 
 `triangulate_boundary`がONなら、1:2の継ぎ目にできる五角形は、密な側の中間点から粗い辺の両端へ辺を張ったV字の3枚に割る（`_split_v`）。`BEAUTY`は形を見て対角線を選ぶので割り方がそろわず、残った不規則な面にだけ使う。
 
 - `DISSOLVE_HIGH`は`_dissolve_marked_verts`が溶解の前に、中間点の内側の点から両隣の角へ辺を張る。溶解後の五角形から探すと、段付き縫合の列の角と印が重なる。
-- `SUBDIVIDE_LOW`は分割点と相手の点に一時頂点属性`_l0cxrm_adaptive_split_apex`で印を付け、溶接の後に`_split_marked_pentagons`で割る。溶接前だと、分割点が隣の角に重なって四角に戻る面まで割ってしまう。
+- `SUBDIVIDE_LOW`は分割点と相手の点に一時頂点属性`_xxxl0c_adaptive_split_apex`で印を付け、溶接の後に`_split_marked_pentagons`で割る。溶接前だと、分割点が隣の角に重なって四角に戻る面まで割ってしまう。
 - 段付き縫合は`_apply_step`が張り直した五角形をその場で割る。
 
 ### 両端がメッシュの縁に届く境界（開いた線）
@@ -163,9 +163,9 @@ Object Properties / モディファイア / View3D Nパネルの3箇所に同じ
 
 ### レベル差2以上の段付き縫合（`_step_down_region`）
 
-高レベル側の領域を評価したあと、`bm_all`に入れる前に、領域のbmesh上で境界から内側へk列（k=レベル差）の面を剥がす。輪の頂点数が外から2n, 2n, 4n, …, 2^k·nになるよう間引いて張り直す（`_plan_step` / `_apply_step`）。間引いた境界は一時エッジ属性`_l0cxrm_adaptive_step_level`で「相手+1」のレベルとして扱い、最後の1段は通常の差1縫合に回す。
+高レベル側の領域を評価したあと、`bm_all`に入れる前に、領域のbmesh上で境界から内側へk列（k=レベル差）の面を剥がす。輪の頂点数が外から2n, 2n, 4n, …, 2^k·nになるよう間引いて張り直す（`_plan_step` / `_apply_step`）。間引いた境界は一時エッジ属性`_xxxl0c_adaptive_step_level`で「相手+1」のレベルとして扱い、最後の1段は通常の差1縫合に回す。
 
-- 相手の輪は頂点数に加えて、一時面属性`_l0cxrm_adaptive_src_face`（元のケージ面index）でケージ上の隣接を確かめてから選ぶ。数だけだと無関係な輪と組になった。
+- 相手の輪は頂点数に加えて、一時面属性`_xxxl0c_adaptive_src_face`（元のケージ面index）でケージ上の隣接を確かめてから選ぶ。数だけだと無関係な輪と組になった。
 - 扱えない配置は`_clamp_level_gaps`が事前に基準レベルへ落とす。辺で差2以上に接しつつ1頂点に3種類以上のレベルがある、同レベルの面が角だけで接する、開いた縁に接する、の3つ。
 - 剥がす途中で破綻したら（領域が細すぎるなど）、`_StepFailed`で失敗した面を基準レベルへ落として最初から作り直す。
 
@@ -177,7 +177,7 @@ Object Properties / モディファイア / View3D Nパネルの3箇所に同じ
 
 レベルが違うと同じ頂点でもUVの平滑化回数が変わって値がずれ、頂点は溶接されてもUVだけ割れる。縫合中の参照が有効なうちに、`_weld_seam_uvs`で高レベル側のループUVを低レベル側の値へ揃える。
 
-元からのUVシームは残す。分離前に`_tag_uv_seam_edges`で「両側の面でUVが食い違うエッジ」を一時エッジ属性`_l0cxrm_adaptive_uv_seam`へ焼き、そこに接する頂点は対象外にする。
+元からのUVシームは残す。分離前に`_tag_uv_seam_edges`で「両側の面でUVが食い違うエッジ」を一時エッジ属性`_xxxl0c_adaptive_uv_seam`へ焼き、そこに接する頂点は対象外にする。
 
 ### 境界UVの平滑化（`_blend_seam_uvs`、`weld_boundary_uv`がONのとき）
 
@@ -192,7 +192,7 @@ Object Properties / モディファイア / View3D Nパネルの3箇所に同じ
 
 レベル差1の境界の辺は、両側の領域でそれぞれ分割点を減らす。上書き後の分割数は両側とも`2^min(面のレベル, 上書き値)`で、レベル差1なら上書きが効く限り両側がそろう。その辺の上では縫合が1:1になり、低レベル側を分割しない（`_segment_ratio`）。
 
-各領域を評価して文脈スカートを切り捨てた直後に溶かす。一時エッジ属性`_l0cxrm_adaptive_src_edge`（ケージ辺index+1。GN評価で子エッジへ伝播し、面の内側の新しいエッジは0）で上書き辺の子エッジを並べ、分割線をまっすぐ辿って`dissolve_edges(use_verts=True)`で溶かす。残る点は細分化後の位置のままなので、シルエット側の形は変わらない（`Debug_Cylinder_Prefer`と完全一致）。
+各領域を評価して文脈スカートを切り捨てた直後に溶かす。一時エッジ属性`_xxxl0c_adaptive_src_edge`（ケージ辺index+1。GN評価で子エッジへ伝播し、面の内側の新しいエッジは0）で上書き辺の子エッジを並べ、分割線をまっすぐ辿って`dissolve_edges(use_verts=True)`で溶かす。残る点は細分化後の位置のままなので、シルエット側の形は変わらない（`Debug_Cylinder_Prefer`と完全一致）。
 
 無視する上書きと外す上書きがあり、どちらも警告を出す。
 

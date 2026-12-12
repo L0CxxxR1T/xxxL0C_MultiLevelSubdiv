@@ -40,8 +40,8 @@ from .properties import (
     node_input_sockets,
 )
 
-DISPLAY_NODE_GROUP_NAME = "L0CxRM_AdaptiveSubdiv_Display"
-DISPLAY_MODIFIER_NAME = "[L0CxRM] Adaptive Subdivision"
+DISPLAY_NODE_GROUP_NAME = "xxxL0C_MultiLevelSubdiv_Display"
+DISPLAY_MODIFIER_NAME = "[xxxL0C] Multi-level Subdivision"
 
 _OBJECT_SOCKET_NAME = "Result Object"
 _EDIT_PREVIEW_SOCKET_NAME = "Edit Preview"
@@ -67,7 +67,7 @@ _HELPER_OWNER_KEY = "_xxxl0c_owner"
 
 # 旧バージョンが使っていた表示用モディファイア名。残っていると入力ジオメトリを
 # 横取りして二重に細分化されるため、見つけ次第取り除く
-_LEGACY_MODIFIER_NAMES = ("RM Adaptive Subdivision",)
+_LEGACY_MODIFIER_NAMES = ("RM Adaptive Subdivision", "[L0CxRM] Adaptive Subdivision")
 
 # 編集プレビューを有効にしたオブジェクト名。モードを抜けたときに確実に戻せるよう覚えておく
 _preview_synced_names = set()
@@ -151,7 +151,7 @@ def _add_preview_subdiv_node(node_group, subdiv_group, level_output):
     if geo_in is None or geo_out is None or not level_inputs:
         print(
             rpt_(
-                "[L0CxRM: Adaptive Subdiv] Node group '{name}' does not have Geometry and "
+                "[xxxL0C: Multi-level Subdiv] Node group '{name}' does not have Geometry and "
                 "Level (or Viewport / Render) inputs, so the Edit Mode preview shows only the "
                 "cage"
             ).format(name=subdiv_group.name)
@@ -669,7 +669,7 @@ def sync_edit_preview(obj, force=False):
         except TypeError as exc:
             print(
                 rpt_(
-                    "[L0CxRM: Adaptive Subdiv] Could not set '{socket}' to '{value}' in the edit "
+                    "[xxxL0C: Multi-level Subdiv] Could not set '{socket}' to '{value}' in the edit "
                     "preview: {error}"
                 ).format(socket=socket_name, value=value, error=exc)
             )

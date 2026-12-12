@@ -178,7 +178,7 @@ def note_built(obj, warnings=None):
         _last_built_signature[obj.name] = _mesh_signature(obj)
     except Exception as exc:
         print(rpt_(
-            "[L0CxRM: Adaptive Subdiv] Could not compute the signature of '{name}': {error}"
+            "[xxxL0C: Multi-level Subdiv] Could not compute the signature of '{name}': {error}"
         ).format(name=obj.name, error=exc))
         _last_built_signature.pop(obj.name, None)
 
@@ -218,7 +218,7 @@ def _detach_duplicated_helpers():
 
         print(
             rpt_(
-                "[L0CxRM: Adaptive Subdiv] '{name}' was using the result of the object it was "
+                "[xxxL0C: Multi-level Subdiv] '{name}' was using the result of the object it was "
                 "duplicated from, so the reference was removed. Generate again to create its "
                 "own result"
             ).format(name=obj.name)
@@ -354,7 +354,7 @@ def _process_dirty_objects():
             signature = _mesh_signature(obj)
         except Exception as exc:
             print(rpt_(
-                "[L0CxRM: Adaptive Subdiv] Could not compute the signature of '{name}': {error}"
+                "[xxxL0C: Multi-level Subdiv] Could not compute the signature of '{name}': {error}"
             ).format(name=name, error=exc))
             signature = None
 
@@ -375,12 +375,12 @@ def _process_dirty_objects():
                 apply_build_result(context, obj, settings, result)
             _last_warnings[name] = list(result.warnings)
             for warning in result.warnings:
-                print(f"[L0CxRM: Adaptive Subdiv] '{name}': {warning}")
+                print(f"[xxxL0C: Multi-level Subdiv] '{name}': {warning}")
             if signature is not None:
                 _last_built_signature[name] = signature
         except Exception as exc:
             print(rpt_(
-                "[L0CxRM: Adaptive Subdiv] Live update failed for '{name}': {error}"
+                "[xxxL0C: Multi-level Subdiv] Live update failed for '{name}': {error}"
             ).format(name=name, error=exc))
         finally:
             _regen_in_progress.discard(name)

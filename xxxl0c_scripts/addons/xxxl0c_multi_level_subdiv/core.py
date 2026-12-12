@@ -2223,7 +2223,7 @@ def _assemble_adaptive_mesh(context, src_obj, settings, bm_src, face_levels, fac
             region_face_indices = list(set(face_indices) | skirt_faces) if skirt_faces else face_indices
 
             region_mesh = _separate_region_mesh(
-                bm_src, region_face_indices, f"RM_AdaptiveSubdiv_Region_L{level}",
+                bm_src, region_face_indices, f"xxxL0C_MultiLevelSubdiv_Region_L{level}",
                 buffer_ring, skirt_faces if skirt_faces else None, effective_level,
             )
             if level > 0:
@@ -2290,7 +2290,7 @@ def _assemble_adaptive_mesh(context, src_obj, settings, bm_src, face_levels, fac
                 original_level = level - 1
                 lowres_region_mesh = _separate_region_mesh(
                     bm_src, buffer_face_indices,
-                    f"RM_AdaptiveSubdiv_BufferRef_L{level}",
+                    f"xxxL0C_MultiLevelSubdiv_BufferRef_L{level}",
                 )
                 if original_level > 0:
                     try:
@@ -2391,7 +2391,7 @@ def _assemble_adaptive_mesh(context, src_obj, settings, bm_src, face_levels, fac
             if layer is not None:
                 bm_all.verts.layers.int.remove(layer)
 
-        out_mesh = bpy.data.meshes.new(f"{src_obj.name}_RMAdaptive_Mesh")
+        out_mesh = bpy.data.meshes.new(f"{src_obj.name}_MultiLevel_Mesh")
         bm_all.to_mesh(out_mesh)
         out_mesh.update()
         return out_mesh, vert_src_faces

@@ -1,4 +1,4 @@
-"""L0CxRM Adaptive Subdivision のUIパネル。Object PropertiesタブとN パネルの両方に表示する。"""
+"""Multi-level Subdivision のUIパネル。Object PropertiesタブとN パネルの両方に表示する。"""
 
 import bpy
 from bpy.app.translations import pgettext_iface as iface_
@@ -159,9 +159,9 @@ def _draw_common_settings(layout, obj, settings):
     box3.prop(settings, "live_update")
 
 
-class L0CxRM_PT_multi_level_subdiv_object(bpy.types.Panel):
-    bl_idname = "L0CxRM_PT_multi_level_subdiv_object"
-    bl_label = "[L0CxRM] Adaptive Subdivision"
+class XXXL0C_PT_multi_level_subdiv_object(bpy.types.Panel):
+    bl_idname = "XXXL0C_PT_multi_level_subdiv_object"
+    bl_label = "[xxxL0C] Multi-level Subdivision"
     bl_space_type = 'PROPERTIES'
     bl_region_type = 'WINDOW'
     bl_context = "object"
@@ -176,7 +176,7 @@ class L0CxRM_PT_multi_level_subdiv_object(bpy.types.Panel):
         _draw_common_settings(self.layout, obj, settings)
 
 
-class L0CxRM_PT_multi_level_subdiv_modifier(bpy.types.Panel):
+class XXXL0C_PT_multi_level_subdiv_modifier(bpy.types.Panel):
     """モディファイアタブにも同じ設定を出す。
 
     表示用の Geometry Nodes モディファイア自体は内部用で、入力はすべて
@@ -184,8 +184,8 @@ class L0CxRM_PT_multi_level_subdiv_modifier(bpy.types.Panel):
     生成系モディファイアと同じ画面で設定をいじれるように、このパネルを置く。
     """
 
-    bl_idname = "L0CxRM_PT_multi_level_subdiv_modifier"
-    bl_label = "[L0CxRM] Adaptive Subdivision"
+    bl_idname = "XXXL0C_PT_multi_level_subdiv_modifier"
+    bl_label = "[xxxL0C] Multi-level Subdivision"
     bl_space_type = 'PROPERTIES'
     bl_region_type = 'WINDOW'
     bl_context = "modifier"
@@ -199,9 +199,9 @@ class L0CxRM_PT_multi_level_subdiv_modifier(bpy.types.Panel):
         _draw_common_settings(self.layout, obj, obj.xxxl0c_multi_level_subdiv)
 
 
-class L0CxRM_PT_multi_level_subdiv_view3d(bpy.types.Panel):
-    bl_idname = "L0CxRM_PT_multi_level_subdiv_view3d"
-    bl_label = "[L0CxRM] Adaptive Subdivision"
+class XXXL0C_PT_multi_level_subdiv_view3d(bpy.types.Panel):
+    bl_idname = "XXXL0C_PT_multi_level_subdiv_view3d"
+    bl_label = "[xxxL0C] Multi-level Subdivision"
     bl_space_type = 'VIEW_3D'
     bl_region_type = 'UI'
     bl_category = "xxxL0C"
@@ -245,9 +245,9 @@ class L0CxRM_PT_multi_level_subdiv_view3d(bpy.types.Panel):
 
 
 classes = (
-    L0CxRM_PT_multi_level_subdiv_object,
-    L0CxRM_PT_multi_level_subdiv_modifier,
-    L0CxRM_PT_multi_level_subdiv_view3d,
+    XXXL0C_PT_multi_level_subdiv_object,
+    XXXL0C_PT_multi_level_subdiv_modifier,
+    XXXL0C_PT_multi_level_subdiv_view3d,
 )
 
 

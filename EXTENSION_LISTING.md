@@ -4,7 +4,7 @@
 
 | 欄 | 内容 |
 | --- | --- |
-| Name | `[L0CxRM] Adaptive Subdivision`（マニフェストの値） |
+| Name | `[xxxL0C] Multi-level Subdivision`（マニフェストの値） |
 | Tagline | `Per-face subdivision levels with stitched boundaries`（マニフェストの値、64文字以内） |
 | Tags | Mesh / Modeling / Geometry Nodes（マニフェストの値） |
 | Permissions | なし（通信もファイルの読み書きもしない） |
@@ -15,7 +15,7 @@
 Markdownで貼り付ける。
 
 ```markdown
-Adaptive Subdivision lets you choose a subdivision level for each face of a mesh. Keep dense geometry where you need detail, such as around the eyes, and leave the rest light. Where different levels meet, the boundary is stitched, so the result is one connected mesh instead of separate pieces with gaps.
+Multi-level Subdivision lets you choose a subdivision level for each face of a mesh. Keep dense geometry where you need detail, such as around the eyes, and leave the rest light. Where different levels meet, the boundary is stitched, so the result is one connected mesh instead of separate pieces with gaps.
 
 The original mesh is not changed. The result is shown through a Geometry Nodes modifier, so you can keep editing the cage and update the result at any time.
 
@@ -59,7 +59,7 @@ Optionally regenerate the result when you leave Edit Mode after changing the mes
 ## Notes
 
 - The UI is available in English and Japanese.
-- Works on mesh objects, with one adaptive subdivision per object.
+- Works on mesh objects, with one multi-level subdivision per object.
 - While you are in Edit Mode, the preview shows the whole mesh at the base level. The stitched result returns when you leave Edit Mode.
 - Auto update does not react to sculpting or to changes in the modifiers above. Press **Generate / Update** after those changes.
 - Put Armature modifiers above the add-on's modifier.
@@ -68,7 +68,7 @@ Optionally regenerate the result when you leave Edit Mode after changing the mes
 - Applying while the armature is posed can slightly change the posed shape.
 ```
 
-## Release notes（0.1.0）
+## Release notes（1.0.0）
 
 ```markdown
 First release
@@ -84,28 +84,28 @@ UIが写る素材は、Blenderの言語を英語にして撮る。Blenderのロ�
 
 | ファイル名の案 | 形式 | 内容 |
 | --- | --- | --- |
-| `L0C_AS_Icon.png` | PNG 256x256 | 1枚の面の中で粗い格子と細かい格子がつながる図。小さく表示されるので線は太く、文字は入れない |
-| `L0C_AS_0.png` | PNG 1920x1080以上、16:9 | Featured image。左にレベルを色分けしたケージ、右に縫合後のワイヤーフレーム。SNSで共有したときにも使われる |
-| `L0C_AS_1.mp4` | MP4 1920x1080、10〜15秒 | 基本操作。面を選ぶ、レベルを押す、色が付く、編集モードを抜けて生成する、までを1本で見せる |
+| `L0C_MLS_Icon.png` | PNG 256x256 | 1枚の面の中で粗い格子と細かい格子がつながる図。小さく表示されるので線は太く、文字は入れない |
+| `L0C_MLS_0.png` | PNG 1920x1080以上、16:9 | Featured image。左にレベルを色分けしたケージ、右に縫合後のワイヤーフレーム。SNSで共有したときにも使われる |
+| `L0C_MLS_1.mp4` | MP4 1920x1080、10〜15秒 | 基本操作。面を選ぶ、レベルを押す、色が付く、編集モードを抜けて生成する、までを1本で見せる |
 
 ### あった方がよいもの
 
 | 順 | ファイル名の案 | 内容 | Caption |
 | --- | --- | --- | --- |
-| 2 | `L0C_AS_2.png` | 同じモデルの均一レベルと可変レベルを並べたワイヤーフレーム。面数も入れる | Uniform subdivision compared with per-face levels |
-| 3 | `L0C_AS_3.png` | レベル境界の拡大。「高レベル側を間引く」と「低レベル側を分割する」を並べる | Two ways to stitch a level boundary |
-| 4 | `L0C_AS_4.mp4` | シェイプキーのスライダーとアーマチュアを動かし、結果が追従する様子 | The result follows shape keys and armatures |
-| 5 | `L0C_AS_5.mp4` | 円柱の縦の辺に0を指定し、側面の縦方向の分割が消える様子 | Limit subdivision along selected edges |
-| 6 | `L0C_AS_6.mp4` | 適用後もシェイプキーが残り、スライダーが動く様子 | Apply the result and keep shape keys |
-| 7 | `L0C_AS_7.png` | 設定パネルの全体 | Settings panel |
+| 2 | `L0C_MLS_2.png` | 同じモデルの均一レベルと可変レベルを並べたワイヤーフレーム。面数も入れる | Uniform subdivision compared with per-face levels |
+| 3 | `L0C_MLS_3.png` | レベル境界の拡大。「高レベル側を間引く」と「低レベル側を分割する」を並べる | Two ways to stitch a level boundary |
+| 4 | `L0C_MLS_4.mp4` | シェイプキーのスライダーとアーマチュアを動かし、結果が追従する様子 | The result follows shape keys and armatures |
+| 5 | `L0C_MLS_5.mp4` | 円柱の縦の辺に0を指定し、側面の縦方向の分割が消える様子 | Limit subdivision along selected edges |
+| 6 | `L0C_MLS_6.mp4` | 適用後もシェイプキーが残り、スライダーが動く様子 | Apply the result and keep shape keys |
+| 7 | `L0C_MLS_7.png` | 設定パネルの全体 | Settings panel |
 
-`L0C_AS_1.mp4`のCaptionは`Set levels on faces, then generate the stitched mesh`にする。
+`L0C_MLS_1.mp4`のCaptionは`Set levels on faces, then generate the stitched mesh`にする。
 
 ### 撮影に使えるオブジェクト
 
 - 境界の拡大は`Debug_Cube`か`Debug_Grid`、辺の上書きは`Debug_Cylinder`が使える。
 - Featured imageと比較画像は`Suzanne_L0CxRM`でも撮れる。顔やキャラクターのモデルなら、細かくしたい場所の違いが伝わりやすい。
-- `L0C_AS_2.png`は、両方とも標準ノードで生成してそろえる。
+- `L0C_MLS_2.png`は、両方とも標準ノードで生成してそろえる。
 
 ## 申請前にやること
 

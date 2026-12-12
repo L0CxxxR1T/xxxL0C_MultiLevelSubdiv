@@ -1,4 +1,4 @@
-"""RM Adaptive Subdivision の設定を保持する PropertyGroup。"""
+"""Multi-level Subdivision の設定を保持する PropertyGroup。"""
 
 import bpy
 
@@ -172,7 +172,7 @@ def node_inputs_out_of_sync(settings):
     return False
 
 
-# 範囲付きの表示用プロパティ。(型, 最小, 最大, サブタイプ) -> L0CxRMNodeInputValue 上のプロパティ名
+# 範囲付きの表示用プロパティ。(型, 最小, 最大, サブタイプ) -> XXXL0CNodeInputValue 上のプロパティ名
 _range_properties = {}
 
 
@@ -229,7 +229,7 @@ def ensure_range_property(socket):
         prop = bpy.props.FloatProperty(**options)
     else:
         prop = bpy.props.IntProperty(**options)
-    setattr(L0CxRMNodeInputValue, name, prop)
+    setattr(XXXL0CNodeInputValue, name, prop)
     _range_properties[key] = name
     return name
 
@@ -242,8 +242,8 @@ def range_property_name(socket):
 
 def _remove_range_properties():
     for name in _range_properties.values():
-        if hasattr(L0CxRMNodeInputValue, name):
-            delattr(L0CxRMNodeInputValue, name)
+        if hasattr(XXXL0CNodeInputValue, name):
+            delattr(XXXL0CNodeInputValue, name)
     _range_properties.clear()
 
 
@@ -331,7 +331,7 @@ def _menu_value_set(self, value):
         self.menu_name = names[value]
 
 
-class L0CxRMNodeInputValue(bpy.types.PropertyGroup):
+class XXXL0CNodeInputValue(bpy.types.PropertyGroup):
     """細分化グループの入力1つぶんの値。name がソケット名。
 
     型ごとに別のフィールドを持ち、socket_type で今どれを使っているかを示す。
@@ -413,10 +413,10 @@ def _engine_set(self, value):
         self.node_group = get_default_node_group()
 
 
-class L0CxRMAdaptiveSubdivSettings(bpy.types.PropertyGroup):
+class XXXL0CMultiLevelSubdivSettings(bpy.types.PropertyGroup):
     enabled: bpy.props.BoolProperty(
         name="Enabled",
-        description="Use adaptive subdivision levels on this object",
+        description="Use multi-level subdivision on this object",
         default=False,
         update=_on_enabled_update,
     )
@@ -446,7 +446,7 @@ class L0CxRMAdaptiveSubdivSettings(bpy.types.PropertyGroup):
         set=_engine_set,
     )
 
-    node_inputs: bpy.props.CollectionProperty(type=L0CxRMNodeInputValue)
+    node_inputs: bpy.props.CollectionProperty(type=XXXL0CNodeInputValue)
 
     base_level: bpy.props.IntProperty(
         name="Base Level",
@@ -664,13 +664,13 @@ def get_default_node_group():
     return bpy.data.node_groups.get(DEFAULT_NODE_GROUP_NAME)
 
 
-classes = (L0CxRMNodeInputValue, L0CxRMAdaptiveSubdivSettings)
+classes = (XXXL0CNodeInputValue, XXXL0CMultiLevelSubdivSettings)
 
 
 def register():
     for cls in classes:
         bpy.utils.register_class(cls)
-    bpy.types.Object.xxxl0c_multi_level_subdiv = bpy.props.PointerProperty(type=L0CxRMAdaptiveSubdivSettings)
+    bpy.types.Object.xxxl0c_multi_level_subdiv = bpy.props.PointerProperty(type=XXXL0CMultiLevelSubdivSettings)
 
 
 def unregister():

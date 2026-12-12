@@ -56,33 +56,33 @@ _JA_DEFAULT = {
     "The source face data was lost while evaluating the proxy": "プロキシの評価で元の面の情報が失われました",
     "Could not find a face to bind the deformation to": "変形のバインド先の面が見つかりませんでした",
     "Could not resolve the input sockets of the Switch node": "Switch ノードの入力ソケットを解決できませんでした",
-    "[L0CxRM: Adaptive Subdiv] Node group '{name}' does not have Geometry and Level (or Viewport / Render) inputs, so the Edit Mode preview shows only the cage":
-        "[L0CxRM: Adaptive Subdiv] ノードグループ '{name}' に Geometry と Level(または Viewport / Render)入力が揃っていないため、編集モードのプレビューはケージ表示にフォールバックします",
+    "[xxxL0C: Multi-level Subdiv] Node group '{name}' does not have Geometry and Level (or Viewport / Render) inputs, so the Edit Mode preview shows only the cage":
+        "[xxxL0C: Multi-level Subdiv] ノードグループ '{name}' に Geometry と Level(または Viewport / Render)入力が揃っていないため、編集モードのプレビューはケージ表示にフォールバックします",
     "The display node group '{name}' has no input socket '{socket}'":
         "表示用ノードグループ '{name}' に入力ソケット '{socket}' が見つかりません",
-    "[L0CxRM: Adaptive Subdiv] Could not set '{socket}' to '{value}' in the edit preview: {error}":
-        "[L0CxRM: Adaptive Subdiv] 編集プレビューの '{socket}' に '{value}' を設定できませんでした: {error}",
+    "[xxxL0C: Multi-level Subdiv] Could not set '{socket}' to '{value}' in the edit preview: {error}":
+        "[xxxL0C: Multi-level Subdiv] 編集プレビューの '{socket}' に '{value}' を設定できませんでした: {error}",
     "Node group '{name}' has no level input (Level, or Viewport / Render)":
         "ノードグループ '{name}' にレベルの入力(Level、または Viewport / Render)が見つかりません",
     "Evaluating node group '{name}' at level {level} had no effect (the vertex count is still {count})":
         "ノードグループ '{name}' のレベル{level}評価が反映されませんでした(頂点数が {count} のまま変化していません)",
-    "[L0CxRM: Adaptive Subdiv] Node group '{name}' has no input socket '{socket}', so that setting is ignored":
-        "[L0CxRM: Adaptive Subdiv] ノードグループ '{name}' に 入力ソケット '{socket}' が無いため、その指定は無視されます",
+    "[xxxL0C: Multi-level Subdiv] Node group '{name}' has no input socket '{socket}', so that setting is ignored":
+        "[xxxL0C: Multi-level Subdiv] ノードグループ '{name}' に 入力ソケット '{socket}' が無いため、その指定は無視されます",
     "Could not set '{socket}' of node group '{name}' to '{value}': {error}":
         "ノードグループ '{name}' の '{socket}' に '{value}' を設定できませんでした: {error}",
     " (not subdivided)": "（細分化なし）",
     " (unset faces)": "（未指定の面）",
     "Subdivision Levels": "細分化レベル",
     "Edge Override {level}": "辺の上書き {level}",
-    "[L0CxRM: Adaptive Subdiv] '{name}' was using the result of the object it was duplicated from, so the reference was removed. Generate again to create its own result":
-        "[L0CxRM: Adaptive Subdiv] '{name}' が複製元の生成結果を参照していたため、参照を解除しました(生成し直すと自分の結果が作られます)",
-    "[L0CxRM: Adaptive Subdiv] Could not compute the signature of '{name}': {error}":
-        "[L0CxRM: Adaptive Subdiv] シグネチャの計算に失敗しました('{name}'): {error}",
-    "[L0CxRM: Adaptive Subdiv] Live update failed for '{name}': {error}":
-        "[L0CxRM: Adaptive Subdiv] ライブ更新に失敗しました('{name}'): {error}",
+    "[xxxL0C: Multi-level Subdiv] '{name}' was using the result of the object it was duplicated from, so the reference was removed. Generate again to create its own result":
+        "[xxxL0C: Multi-level Subdiv] '{name}' が複製元の生成結果を参照していたため、参照を解除しました(生成し直すと自分の結果が作られます)",
+    "[xxxL0C: Multi-level Subdiv] Could not compute the signature of '{name}': {error}":
+        "[xxxL0C: Multi-level Subdiv] シグネチャの計算に失敗しました('{name}'): {error}",
+    "[xxxL0C: Multi-level Subdiv] Live update failed for '{name}': {error}":
+        "[xxxL0C: Multi-level Subdiv] ライブ更新に失敗しました('{name}'): {error}",
     "Generate or update the mesh subdivided with per-face levels":
         "面属性による可変細分化レベルを適用したメッシュを生成、または更新します",
-    "Convert the result to a real mesh and keep the shapes, values and drivers of shape keys. Enabled modifiers above are applied as well, except Armature. Adaptive subdivision is turned off on the object afterwards":
+    "Convert the result to a real mesh and keep the shapes, values and drivers of shape keys. Enabled modifiers above are applied as well, except Armature. Multi-level subdivision is turned off on the object afterwards":
         "細分化結果を実際のメッシュに変換し、シェイプキーの形・値・ドライバーを引き継ぎます。これより上にある有効なモディファイアも一緒に適用しますが、アーマチュアは残します。適用後は「有効」がオフになります",
     "Remove the generated result and the modifier that shows it": "生成結果と、それを表示するモディファイアを取り除きます",
     "Create the subdivision_level face attribute. All faces use the base level until you set their levels":
@@ -107,7 +107,7 @@ _JA_DEFAULT = {
     "Cleared the level override on {count} edges": "{count} 辺のレベル上書きを解除しました",
     "Set level {level} on {count} edges": "{count} 辺にレベル {level} を設定しました",
     "Enabled": "有効",
-    "Use adaptive subdivision levels on this object": "このオブジェクトで可変細分化レベル機能を使用します",
+    "Use multi-level subdivision on this object": "このオブジェクトで可変細分化レベル機能を使用します",
     "Node Group": "ノードグループ",
     "Geometry Nodes group used to subdivide each region": "各領域の細分化本体として使用する Geometry Nodes グループ",
     "Subdivision Engine": "細分化エンジン",

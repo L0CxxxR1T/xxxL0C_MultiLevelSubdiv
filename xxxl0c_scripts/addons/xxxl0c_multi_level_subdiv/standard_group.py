@@ -9,7 +9,7 @@ RM_SubdivisionSurface と同じく、メッシュの crease_edge / crease_vert �
 import bpy
 from bpy.app.translations import pgettext_rpt as rpt_
 
-STANDARD_NODE_GROUP_NAME = "L0CxRM_AdaptiveSubdiv_Standard"
+STANDARD_NODE_GROUP_NAME = "xxxL0C_MultiLevelSubdiv_Standard"
 
 # 自動生成したグループの印と構成の版。版が違えば組み直す
 _MARK_KEY = "_xxxl0c_standard"

@@ -5,7 +5,7 @@ BlenderのSubdivision SurfaceをGeometry Nodesで再実装したアセット（�
 | パス | 役割 |
 | --- | --- |
 | `L0CxRM_AdaptiveSubdiv.blend` | 本体。ノードグループと検証用オブジェクト一式 |
-| `xxxl0c_scripts/addons/l0cxrm_adaptive_subdiv/` | アドオン本体 |
+| `xxxl0c_scripts/addons/xxxl0c_multi_level_subdiv/` | アドオン本体 |
 | `ARCHITECTURE.md` | 層2の各モジュールの詳細と縫合パイプラインの要点 |
 | `SPEC_face_level_subdivision.md` | 設計仕様と時系列の作業ログ |
 | `L0CxRM_AdaptiveSubdiv.blend1` | Blenderの自動バックアップ。編集対象外 |
@@ -30,7 +30,7 @@ C:/Program Files (x86)/Steam/steamapps/common/Blender/blender.exe
 
 ### アドオンの有効化
 
-`xxxl0c_scripts`をScript Directory（Preferences > File Paths）に登録し、`[L0CxRM] Adaptive Subdivision`を有効化する。UIはObject Propertiesタブ、モディファイアタブ、View3DのNパネル（カテゴリ`xxxL0C`）の3箇所に同じ内容が出る。
+`xxxl0c_scripts`をScript Directory（Preferences > File Paths）に登録し、`[xxxL0C] Multi-level Subdivision`を有効化する。UIはObject Propertiesタブ、モディファイアタブ、View3DのNパネル（カテゴリ`xxxL0C`）の3箇所に同じ内容が出る。
 
 ### ノード構成の調査
 
@@ -49,9 +49,9 @@ C:/Program Files (x86)/Steam/steamapps/common/Blender/blender.exe
   - "SS Move Direction"（縮み補正）は`NodeGroup`を2回呼ぶ2パス構成で、`Sample Index`で2回の結果を対応付けている。分離や複製は「Frame "Subdivision Surface"とFrame "SS Move Direction"の一式」を単位にする。
 - `NodeGroup` / `NodeGroup.001`は内部サブグループ。`Level`（1〜5）を`Compare`で判定し、`Switch`で有効・無効を切り替えながら`Subdivision Surface`ノードを直列に積む。各レベルの`Limit Surface`は無効。
 - `L0C_AdaptiveSubdiv`は`RM_SubdivisionSurface (4.1+)`と同じインターフェースの作業用コピー。
-- `L0CxRM_AdaptiveSubdiv_Display_<細分化グループ名>`と`L0CxRM_AdaptiveSubdiv_Standard`は、アドオンが毎回作り直す自動生成グループ。変更は`display.py`と`standard_group.py`の組み立てコードで行う。
+- `xxxL0C_MultiLevelSubdiv_Display_<細分化グループ名>`と`xxxL0C_MultiLevelSubdiv_Standard`は、アドオンが毎回作り直す自動生成グループ。変更は`display.py`と`standard_group.py`の組み立てコードで行う。
 
-### 層2: アドオン`l0cxrm_adaptive_subdiv`（可変レベル + 境界縫合）
+### 層2: アドオン`xxxl0c_multi_level_subdiv`（可変レベル + 境界縫合）
 
 面属性`subdivision_level`（Face / Int、名前はハードコード）でレベルを指定する。アドオンはレベルごとに領域を切り出して層1で個別に細分化し、レベル境界をbmeshで縫合して1メッシュに戻す。層1のノードグループは無改造で流用する。
 
@@ -67,7 +67,7 @@ C:/Program Files (x86)/Steam/steamapps/common/Blender/blender.exe
 
 | モジュール | 役割 |
 | --- | --- |
-| `properties.py` | 設定`Object.rm_adaptive_subdiv`と、パネルのノード設定の置き場 |
+| `properties.py` | 設定`Object.xxxl0c_multi_level_subdiv`と、パネルのノード設定の置き場 |
 | `standard_group.py` | 標準の`Subdivision Surface`ノードを包んだグループの生成 |
 | `deform_bind.py` | シェイプキーや前段のアーマチュアへの追従 |
 | `gn_eval.py` | 一時オブジェクトで層1を評価して確定Meshを返す |
@@ -110,7 +110,7 @@ UIやレポートの文字列はソースに英語で書き、日本語訳を`tr
 - Blender 5.xのGNモディファイア入力は`modifier.properties.inputs.Socket_X.value = value`で書く（`modifier["Socket_X"]`は`TypeError: id properties not supported for this type`になる）。この書き込みはdepsgraphの再評価タグを立てないので、書いた後に`obj.update_tag()`を呼ぶ。呼ばないと`view_layer.update()`しても古い結果が返る。
 - 編集モード中の`mesh.attributes[...]`は編集内容と同期しておらず、実測では空になる。編集中の属性は`bmesh.from_edit_mesh()`から読む。
 - 一時オブジェクトは`hide_select`などで隠す。`Collection.hide_viewport = True`だとdepsgraphがGN評価を飛ばし、未細分化のメッシュが返る。
-- `Object.copy()`はカスタムプロパティ（`rm_adaptive_subdiv`など）ごと複製するので、評価用の一時オブジェクトは複製側で`enabled`を切り、名前（`TEMP_OBJECT_PREFIX`）でもライブ更新の対象から弾く。同じ理由で、Shift+Dや編集モードの分離（P）は複製元と複製先が1つのヘルパーを取り合う。`display.helper_is_foreign()`で検出して切り離す（`live_update._check_for_duplicates`）。
+- `Object.copy()`はカスタムプロパティ（`xxxl0c_multi_level_subdiv`など）ごと複製するので、評価用の一時オブジェクトは複製側で`enabled`を切り、名前（`TEMP_OBJECT_PREFIX`）でもライブ更新の対象から弾く。同じ理由で、Shift+Dや編集モードの分離（P）は複製元と複製先が1つのヘルパーを取り合う。`display.helper_is_foreign()`で検出して切り離す（`live_update._check_for_duplicates`）。
 - 所有関係は名前の文字列で記録する。IDプロパティにIDポインタを入れると参照になり、ヘルパーと持ち主が相互参照になって、持ち主を消しても両方残る。
 - `bmesh.from_mesh()`で足した要素の`.index`は`ensure_lookup_table()`では更新されないので、`verts.index_update()`と`edges.index_update()`を両方呼ぶ（片方を忘れて輪の再構築が壊れたことがある）。
 - `bmesh.ops.*`は直接触っていない要素の参照も無効化しうる（`ReferenceError`）。輪の情報はindexで持ち、使う直前に`ensure_lookup_table()`し直す。

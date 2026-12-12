@@ -1,13 +1,13 @@
-"""[L0CxRM] Adaptive Subdivision
+"""[xxxL0C] Multi-level Subdivision
 
 面属性による可変細分化レベルと、境界の縫合・三角面化を行うアドオン。
 RM_SubdivisionSurface のGeometry Nodesグループを各領域の細分化本体として流用する。
 """
 
 bl_info = {
-    "name": "[L0CxRM] Adaptive Subdivision",
+    "name": "[xxxL0C] Multi-level Subdivision",
     "author": "xxxL0C x Ranman",
-    "version": (0, 1, 0),
+    "version": (1, 0, 0),
     "blender": (4, 2, 0),
     "location": "Properties > Object, View3D > Sidebar > xxxL0C",
     "description": "Per-face subdivision levels with stitched boundaries",

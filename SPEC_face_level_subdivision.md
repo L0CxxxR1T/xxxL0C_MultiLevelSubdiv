@@ -1415,3 +1415,25 @@ Blender Extensions への申請に向けて英語のUIを用意する。あわ�
 - 立方体の1面だけにレベル3を設定すると、他の5面は -1 のまま。属性の作成はオブジェクトモードと編集モードの両方で通る
 - `Debug_Cube` / `Debug_Grid` / `Suzanne_L0CxRM` の頂点数・面数・頂点座標は変更前と一致
 - GUI起動のスクリーンショットで、英語と日本語のパネルと凡例を確認
+
+## アドオン名を Multi-level Subdivision に変更(2026-12-12)
+
+### 対応
+名前を `[xxxL0C] Multi-level Subdivision`、ID を `xxxl0c_multi_level_subdiv` にした。これより前の節に出てくる
+名前は当時のまま残してある。主な対応は次のとおり。
+
+| 旧 | 新 |
+| --- | --- |
+| `Object.rm_adaptive_subdiv` | `Object.xxxl0c_multi_level_subdiv` |
+| `l0cxrm_adaptive.*`(オペレーター) | `xxxl0c_adaptive.*` |
+| `l0cxrm_bind_*` / `_l0cxrm_*`(属性とキー) | `xxxl0c_bind_*` / `_xxxl0c_*` |
+| `L0CxRM_AdaptiveSubdiv_Display_*` / `_Standard` | `xxxL0C_MultiLevelSubdiv_Display_*` / `_Standard` |
+| モディファイア `[L0CxRM] Adaptive Subdivision` | `[xxxL0C] Multi-level Subdivision` |
+
+検証用 .blend は、使い捨てのスクリプトで設定・属性・グループ・モディファイアの名前を移した。旧名で公開した版は
+無いため、アドオンには設定を移す処理を入れていない。旧名のモディファイアは `_LEGACY_MODIFIER_NAMES` に入れてあり、
+新しい名前で生成し直すと取り除かれる。
+
+### 検証(Blender 5.3.1 / 5.2.5 LTS 上で実測、別プロセス)
+- 検証用 .blend のメッシュオブジェクト20個で、移行の前後の設定・モディファイアの並び・表示される形が一致
+- 有効なオブジェクトを新しい名前で生成し直しても形が変わらない。シェイプキーへの追従も動く
