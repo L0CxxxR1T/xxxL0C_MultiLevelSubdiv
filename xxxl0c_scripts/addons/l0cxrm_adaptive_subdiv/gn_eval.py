@@ -6,6 +6,7 @@ RM_SubdivisionSurface (4.1+) は改造せずそのまま「各レベル領域の
 """
 
 import bpy
+from bpy.app.translations import pgettext_rpt as rpt_
 
 TEMP_COLLECTION_NAME = "L0CxRM_AdaptiveSubdiv_TMP"
 
@@ -143,8 +144,9 @@ def evaluate_with_node_group(context, mesh, node_group, level, template_modifier
         level_ids = [mapping[name] for name in ("Viewport", "Render", "Level") if name in mapping]
         if not level_ids:
             raise RuntimeError(
-                f"ノードグループ '{node_group.name}' にレベルの入力"
-                f"(Level、または Viewport / Render)が見つかりません"
+                rpt_(
+                    "Node group '{name}' has no level input (Level, or Viewport / Render)"
+                ).format(name=node_group.name)
             )
         for identifier in level_ids:
             getattr(inputs, identifier).value = level
@@ -170,16 +172,19 @@ def evaluate_with_node_group(context, mesh, node_group, level, template_modifier
                 # ノードグループを差し替えて該当ソケットが無くなったケース。
                 # 生成自体は続行できるので、気づけるように知らせるだけに留める
                 print(
-                    f"[L0CxRM: Adaptive Subdiv] ノードグループ '{node_group.name}' に "
-                    f"入力ソケット '{socket_name}' が無いため、その指定は無視されます"
+                    rpt_(
+                        "[L0CxRM: Adaptive Subdiv] Node group '{name}' has no input socket '{socket}', "
+                        "so that setting is ignored"
+                    ).format(name=node_group.name, socket=socket_name)
                 )
                 continue
             try:
                 getattr(inputs, identifier).value = value
             except TypeError as exc:
                 raise RuntimeError(
-                    f"ノードグループ '{node_group.name}' の '{socket_name}' に "
-                    f"'{value}' を設定できませんでした: {exc}"
+                    rpt_(
+                        "Could not set '{socket}' of node group '{name}' to '{value}': {error}"
+                    ).format(name=node_group.name, socket=socket_name, value=value, error=exc)
                 ) from exc
 
         # modifier.properties.inputs への書き込みは depsgraph の再評価タグを立てないため、
@@ -197,8 +202,10 @@ def evaluate_with_node_group(context, mesh, node_group, level, template_modifier
         if level > 0 and len(result_mesh.vertices) <= len(mesh.vertices):
             bpy.data.meshes.remove(result_mesh)
             raise RuntimeError(
-                f"ノードグループ '{node_group.name}' のレベル{level}評価が反映されませんでした"
-                f"(頂点数が {len(mesh.vertices)} のまま変化していません)"
+                rpt_(
+                    "Evaluating node group '{name}' at level {level} had no effect (the vertex "
+                    "count is still {count})"
+                ).format(name=node_group.name, level=level, count=len(mesh.vertices))
             )
 
         return result_mesh

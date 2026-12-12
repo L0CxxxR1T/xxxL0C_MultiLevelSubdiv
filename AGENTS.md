@@ -61,7 +61,7 @@ C:/Program Files (x86)/Steam/steamapps/common/Blender/blender.exe
 - 属性が無い面と負の値の面は基準レベルになる。
 - レベル差2以上は段付き縫合で繋ぐ。段付き縫合で扱えない配置の面だけ、警告を出して基準レベルへ落とす（`_clamp_level_gaps`）。
 
-辺属性`subdivision_level_edge`（Edge / Int、`EDGE_LEVEL_ATTR_NAME`）は、その辺に沿った分割数の上書き。`0`は「この辺は分割しない」、負の値は上書きなし。新規レイヤーは0で埋まるので、作るときは先に全辺を`-1`にする（`set_edge_level`がやっている）。
+辺属性`subdivision_level_edge`（Edge / Int、`EDGE_LEVEL_ATTR_NAME`）は、その辺に沿った分割数の上書き。`0`は「この辺は分割しない」、負の値は上書きなし。新規レイヤーは0で埋まるので、面と辺のどちらの属性も、作るときは先に全要素を`-1`（指定なし）にする（`operators._ensure_int_layer`がやっている）。
 
 本文中の「ケージ」は生成の入力になるメッシュ（前段のモディファイアを評価した後のもの）を指す。
 
@@ -78,6 +78,9 @@ C:/Program Files (x86)/Steam/steamapps/common/Blender/blender.exe
 | `live_update.py` | 自動更新 |
 | `level_overlay.py` | 編集モード中のレベルの色分け表示 |
 | `ui.py` | 3箇所のパネルの描画 |
+| `translations.py` | UIの日本語訳 |
+
+UIやレポートの文字列はソースに英語で書き、日本語訳を`translations.py`に足す。値を埋め込む文は`rpt_("... {name}").format(name=...)`の形にする（f文字列は訳を引けない）。
 
 一時属性は`core.py`冒頭の`_*_LAYER`定数がすべてで、`_assemble_adaptive_mesh`が`to_mesh`の直前にまとめて削除する。一時属性を足したら、その削除のタプルにも足す。
 

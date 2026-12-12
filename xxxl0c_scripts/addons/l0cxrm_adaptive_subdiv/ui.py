@@ -1,6 +1,7 @@
 """L0CxRM Adaptive Subdivision のUIパネル。Object PropertiesタブとN パネルの両方に表示する。"""
 
 import bpy
+from bpy.app.translations import pgettext_iface as iface_
 
 from . import display
 from . import gn_eval
@@ -20,13 +21,13 @@ from .properties import (
 def _draw_node_inputs(layout, settings):
     """細分化ノードグループの入力(レベル以外)を、グループのパネル分けどおりに並べる。"""
     box = layout.box()
-    box.label(text="ノード設定")
+    box.label(text="Node Settings")
     box.row().prop(settings, "engine", expand=True)
     if settings.engine == 'NODE_GROUP':
         box.prop(settings, "node_group", text="")
     node_group = settings.node_group
     if node_group is None:
-        box.label(text="ノードグループが設定されていません", icon='ERROR')
+        box.label(text="No node group is set", icon='ERROR')
         return
     if node_inputs_out_of_sync(settings):
         box.operator("l0cxrm_adaptive.sync_node_inputs", icon='FILE_REFRESH')
@@ -40,11 +41,13 @@ def _draw_node_inputs(layout, settings):
             if panel:
                 col.label(text=panel)
         if not is_editable_socket(socket):
-            col.label(text=f"{socket.name}（パネルから設定できない型です）")
+            col.label(text=iface_(
+                "{name} (this type cannot be edited in the panel)"
+            ).format(name=socket.name))
             continue
         item = find_node_input(settings, socket.name)
         if item is None or not socket.socket_type.startswith(item.socket_type):
-            col.label(text=f"{socket.name}（未読み込み）")
+            col.label(text=iface_("{name} (not loaded)").format(name=socket.name))
             continue
         # 数値は元ノードと同じ範囲の表示用プロパティで出す(同期前なら範囲なしの置き場)
         if item.socket_type == 'NodeSocketFloat':
@@ -71,51 +74,54 @@ def _draw_common_settings(layout, obj, settings):
 
     col = layout.column()
     col.enabled = settings.enabled
-    col.prop(settings, "base_level", text="基準レベル")
+    col.prop(settings, "base_level", text="Base Level")
 
     attr_row = col.row(align=True)
     has_attr = LEVEL_ATTR_NAME in obj.data.attributes
-    attr_row.label(text=f"属性: {LEVEL_ATTR_NAME}" if has_attr else "属性が未作成です")
-    attr_row.operator("l0cxrm_adaptive.ensure_attribute", text="", icon='ADD')
+    if has_attr:
+        attr_row.label(text=iface_("Attribute: {name}").format(name=LEVEL_ATTR_NAME))
+    else:
+        attr_row.label(text="Level attribute not created")
+        attr_row.operator("l0cxrm_adaptive.ensure_attribute", text="", icon='ADD')
     if EDGE_LEVEL_ATTR_NAME in obj.data.attributes:
-        col.label(text=f"辺の上書き: {EDGE_LEVEL_ATTR_NAME}")
+        col.label(text=iface_("Edge Overrides: {name}").format(name=EDGE_LEVEL_ATTR_NAME))
 
     col.separator()
     _boundary, upstream_count = gn_eval.upstream_modifier_count(obj)
     if upstream_count:
-        col.label(text=f"入力: 前段のモディファイア {upstream_count} 個を通した結果", icon='MODIFIER')
+        col.label(text=iface_("Input: result of {count} modifiers above").format(count=upstream_count), icon='MODIFIER')
 
     out_obj = settings.output_object
     if out_obj is not None and out_obj.name in bpy.data.objects:
-        col.label(text=f"結果: {len(out_obj.data.polygons)} 面", icon='CHECKMARK')
+        col.label(text=iface_("Result: {count} faces").format(count=len(out_obj.data.polygons)), icon='CHECKMARK')
     else:
-        col.label(text="結果: 未生成です", icon='INFO')
+        col.label(text="Result: not generated", icon='INFO')
 
     row = col.row(align=True)
-    row.operator("l0cxrm_adaptive.generate", text="生成 / 更新", icon='FILE_REFRESH')
+    row.operator("l0cxrm_adaptive.generate", text="Generate / Update", icon='FILE_REFRESH')
     row.operator("l0cxrm_adaptive.clear_output", text="", icon='X')
     col.operator("l0cxrm_adaptive.apply", icon='SHAPEKEY_DATA')
 
     if obj.mode == 'EDIT':
-        col.label(text="編集モード中は生成できません", icon='INFO')
+        col.label(text="Not available in Edit Mode", icon='INFO')
 
     # 縫合の警告はオペレータのレポートにしか出ず、自動更新経由だと気づけないので
     # 直近のビルドの結果をここに残す
     warnings = live_update.last_warnings(obj)
     if warnings:
         warn_box = col.box()
-        warn_box.label(text=f"前回のビルドで警告 {len(warnings)} 件", icon='ERROR')
+        warn_box.label(text=iface_("Warnings in the last build: {count}").format(count=len(warnings)), icon='ERROR')
         for warning in warnings[:3]:
             warn_box.label(text=warning)
         if len(warnings) > 3:
-            warn_box.label(text="…ほか")
+            warn_box.label(text="...and more")
 
     _draw_node_inputs(col, settings)
 
     box = col.box()
-    box.label(text="縫合設定")
+    box.label(text="Stitching")
     box.prop(settings, "stitch_boundary")
-    box.prop(settings, "boundary_method", text="境界の割り方")
+    box.prop(settings, "boundary_method", text="Boundary Method")
     box.prop(settings, "triangulate_boundary")
     box.prop(settings, "weld_boundary_uv")
     box.prop(settings, "merge_distance")
@@ -129,7 +135,7 @@ def _draw_common_settings(layout, obj, settings):
     smooth_col.prop(settings, "smooth_seam_factor")
 
     box2 = col.box()
-    box2.label(text="表示")
+    box2.label(text="Display")
     box2.prop(settings, "follow_deformation")
     deform_row = box2.row()
     deform_row.enabled = settings.follow_deformation
@@ -139,15 +145,17 @@ def _draw_common_settings(layout, obj, settings):
     if display.DISPLAY_MODIFIER_NAME in names:
         after = list(obj.modifiers)[names.index(display.DISPLAY_MODIFIER_NAME) + 1:]
         if any(modifier.type == 'ARMATURE' for modifier in after):
-            box2.label(text="アーマチュアはこのモディファイアより上に置いてください", icon='ERROR')
+            box2.label(text="Place Armature modifiers above this modifier", icon='ERROR')
     box2.prop(settings, "edit_preview")
     preview_row = box2.row()
     preview_row.enabled = settings.edit_preview
-    preview_row.label(text=f"編集中は基準レベル {display.current_preview_level(obj)} で表示されます")
+    preview_row.label(text=iface_(
+        "Shown at base level {level} while editing"
+    ).format(level=display.current_preview_level(obj)))
     _draw_overlay_settings(box2, settings)
 
     box3 = col.box()
-    box3.label(text="ライブ更新")
+    box3.label(text="Live Update")
     box3.prop(settings, "live_update")
 
 
@@ -208,31 +216,31 @@ class L0CxRM_PT_adaptive_subdiv_view3d(bpy.types.Panel):
         layout = self.layout
 
         if obj.mode == 'EDIT':
-            layout.label(text="選択中の面にレベルを設定:")
+            layout.label(text="Set level on selected faces:")
             row = layout.row(align=True)
             for level in (0, 1, 2, 3):
                 op = row.operator("l0cxrm_adaptive.set_face_level", text=str(level))
                 op.level = level
-            layout.label(text="0 は細分化なし（元メッシュのまま）です")
-            layout.label(text="選択中の辺に沿った分割を抑える:")
+            layout.label(text="0 keeps the original face")
+            layout.label(text="Limit subdivision along selected edges:")
             row = layout.row(align=True)
             for level in (0, 1, 2):
                 op = row.operator("l0cxrm_adaptive.set_edge_level", text=str(level))
                 op.level = level
-            op = row.operator("l0cxrm_adaptive.set_edge_level", text="解除")
+            op = row.operator("l0cxrm_adaptive.set_edge_level", text="Clear")
             op.level = EDGE_LEVEL_NONE
-            layout.label(text="隣の面へは段階的に元の分割へ戻ります")
+            layout.label(text="Neighbors blend back gradually")
             layout.prop(settings, "edit_preview")
             if settings.enabled:
                 _draw_overlay_settings(layout, settings)
             else:
-                layout.label(text="有効にするとレベルが色分け表示されます", icon='INFO')
+                layout.label(text="Enable to show levels as colors", icon='INFO')
             return
 
         layout.prop(settings, "enabled")
         col = layout.column()
         col.enabled = settings.enabled
-        col.operator("l0cxrm_adaptive.generate", text="生成 / 更新", icon='FILE_REFRESH')
+        col.operator("l0cxrm_adaptive.generate", text="Generate / Update", icon='FILE_REFRESH')
         col.operator("l0cxrm_adaptive.apply", icon='SHAPEKEY_DATA')
 
 

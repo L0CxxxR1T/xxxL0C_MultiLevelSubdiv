@@ -4,6 +4,8 @@ import bpy
 
 # 面属性による可変レベル分割で使う属性名（仕様上ハードコード、ソケット化しない）
 LEVEL_ATTR_NAME = "subdivision_level"
+# 「指定なし」の値。基準レベルになる
+LEVEL_NONE = -1
 
 # 辺ごとの細分化レベルの上書き（Edge / Int）。その辺に沿った分割数を 2^値 までに抑える。
 # 0 は「この辺は分割しない」。負の値は上書きなし
@@ -311,7 +313,7 @@ def _menu_value_items(self, context):
     obj = self.id_data
     node_group = obj.rm_adaptive_subdiv.node_group if obj is not None else None
     names = get_menu_socket_items(node_group, self.name)
-    items = [(name, name, "") for name in names] or [("", "（選択肢がありません）", "")]
+    items = [(name, name, "") for name in names] or [("", "(No options)", "")]
     _menu_items_cache[(node_group.name if node_group else "", self.name)] = items
     return items
 
@@ -413,29 +415,31 @@ def _engine_set(self, value):
 
 class L0CxRMAdaptiveSubdivSettings(bpy.types.PropertyGroup):
     enabled: bpy.props.BoolProperty(
-        name="有効",
-        description="このオブジェクトで可変細分化レベル機能を使用します",
+        name="Enabled",
+        description="Use adaptive subdivision levels on this object",
         default=False,
         update=_on_enabled_update,
     )
 
     node_group: bpy.props.PointerProperty(
-        name="ノードグループ",
-        description="各領域の細分化本体として使用する Geometry Nodes グループ",
+        name="Node Group",
+        description="Geometry Nodes group used to subdivide each region",
         type=bpy.types.NodeTree,
         poll=_default_node_group_poll,
         update=_on_node_group_update,
     )
 
     engine: bpy.props.EnumProperty(
-        name="細分化エンジン",
-        description="各領域の細分化に使うノードを選びます",
+        name="Subdivision Engine",
+        description="Node used to subdivide each region",
         items=[
-            ('NODE_GROUP', "ノードグループ", "指定した Geometry Nodes グループで細分化します"),
+            ('NODE_GROUP', "Node Group", "Subdivide with the specified Geometry Nodes group"),
             (
-                'STANDARD', "標準ノード",
-                "Blender 標準の Subdivision Surface ノードで細分化します"
-                "（ラッパーのノードグループを自動で作成して使います）",
+                'STANDARD', "Built-in Node",
+                (
+                    "Subdivide with Blender's Subdivision Surface node. A wrapper node group is "
+                    "created automatically"
+                ),
             ),
         ],
         get=_engine_get,
@@ -445,11 +449,10 @@ class L0CxRMAdaptiveSubdivSettings(bpy.types.PropertyGroup):
     node_inputs: bpy.props.CollectionProperty(type=L0CxRMNodeInputValue)
 
     base_level: bpy.props.IntProperty(
-        name="基準レベル",
+        name="Base Level",
         description=(
-            "subdivision_level 属性が無い面、または値が負の面に適用するフォールバック"
-            "レベルです。属性値0は「細分化しない（元メッシュのまま）」という指定"
-            "として扱われ、この基準レベルにはフォールバックしません"
+            "Level for faces that have no subdivision_level value or a negative one. A "
+            "value of 0 keeps the original face and does not use the base level"
         ),
         default=1,
         min=0,
@@ -458,39 +461,46 @@ class L0CxRMAdaptiveSubdivSettings(bpy.types.PropertyGroup):
     )
 
     output_object: bpy.props.PointerProperty(
-        name="結果ヘルパー",
+        name="Result Helper",
         description=(
-            "生成された細分化結果を保持する内部用オブジェクト。どのコレクションにも"
-            "リンクされないためアウトライナーや3Dビューには現れず、元オブジェクトに"
-            "追加されるモディファイア経由で表示されます。手動で変更する必要はありません"
+            "Internal object that holds the generated result. It is not linked to any "
+            "collection and is shown through a modifier on the original object. You do not "
+            "need to change this"
         ),
         type=bpy.types.Object,
     )
 
     stitch_boundary: bpy.props.BoolProperty(
-        name="境界を縫合する",
-        description="レベル差のある領域の境界をスナップして縫合します。オフの場合は分離結果をそのまま結合するだけになります（デバッグ用）",
+        name="Stitch Boundaries",
+        description=(
+            "Snap and stitch the boundaries between regions of different levels. When off, "
+            "the separate results are only joined (for debugging)"
+        ),
         default=True,
         update=_mark_dirty_update,
     )
 
     boundary_method: bpy.props.EnumProperty(
-        name="境界の割り方",
-        description="レベル差のある境界で、どちら側のトポロジーを変えて繋ぐかを選びます",
+        name="Boundary Method",
+        description="Which side changes its topology to connect a boundary between different levels",
         items=[
             (
                 'DISSOLVE_HIGH',
-                "高レベル側を間引く",
-                "高レベル側の境界にできる中間点を溶解し、低レベル側の面は四角のまま"
-                "残します。境界に沿って三角形が均等に並ぶため、細長い三角形が"
-                "出にくくなります",
+                "Simplify High Side",
+                (
+                    "Dissolve the extra boundary points on the high level side and keep the low "
+                    "level faces as quads. Triangles line up evenly along the boundary, so thin "
+                    "triangles are less likely"
+                ),
             ),
             (
                 'SUBDIVIDE_LOW',
-                "低レベル側を分割する",
-                "低レベル側の境界エッジを分割して高レベル側の点に合わせます（従来方式）。"
-                "低レベル側の面がN-gonになり、三角面化で細長い三角形や一点集中の扇が"
-                "できることがあります",
+                "Divide Low Side",
+                (
+                    "Divide the boundary edges on the low level side to match the points on the "
+                    "high level side. Low level faces become n-gons, and triangulating them can "
+                    "create thin triangles or fans"
+                ),
             ),
         ],
         default='DISSOLVE_HIGH',
@@ -498,27 +508,25 @@ class L0CxRMAdaptiveSubdivSettings(bpy.types.PropertyGroup):
     )
 
     triangulate_boundary: bpy.props.BoolProperty(
-        name="境界を三角面化する",
-        description="縫合でN-gon化した境界面を三角面化します",
+        name="Triangulate Boundaries",
+        description="Triangulate the boundary faces that became n-gons by stitching",
         default=True,
         update=_mark_dirty_update,
     )
 
     weld_boundary_uv: bpy.props.BoolProperty(
-        name="境界のUVを結合する",
+        name="Weld Boundary UVs",
         description=(
-            "レベル境界で重なる頂点のUVを揃えます。細分化レベルが違うと同じ頂点でも"
-            "UVの補間量が変わって値がわずかにずれ、頂点が溶接されてもUVだけ割れたまま"
-            "残ります(テクスチャに継ぎ目が出ます)。低レベル側の値を基準に揃えます。"
-            "元からUVシームが通っている頂点はそのまま残します"
+            "Match the UVs of vertices on level boundaries to the low level side, so that "
+            "textures have no visible seam there. Existing UV seams are kept"
         ),
         default=True,
         update=_mark_dirty_update,
     )
 
     merge_distance: bpy.props.FloatProperty(
-        name="溶接距離",
-        description="境界頂点を溶接する際の許容距離",
+        name="Weld Distance",
+        description="Maximum distance for welding boundary vertices",
         default=1e-5,
         min=0.0,
         max=0.1,
@@ -527,17 +535,11 @@ class L0CxRMAdaptiveSubdivSettings(bpy.types.PropertyGroup):
     )
 
     context_skirt_rings: bpy.props.IntProperty(
-        name="文脈スカートの幅（リング数）",
+        name="Context Skirt Rings",
         description=(
-            "領域を切り出して単独評価すると、その切り口がGeometry Nodesの"
-            "Subdivision Surfaceにとって本物の開いた境界になり、切り口付近の"
-            "形状が閉じた全体形状での本来の見え方から目に見えてズレる/"
-            "折れ曲がることがあります(実測で確認済み)。この設定を有効にすると、"
-            "評価時にだけ隣接レベルの面を指定リング分だけ一時的に巻き込み"
-            "(スカート)、評価後にそのスカート部分を切り捨てます。本物の境界が"
-            "コア領域から離れた場所に来るぶん、コア領域の形状が本来の見え方に"
-            "近づきます(検証: スカートを使った場合、閉じた全体形状で評価した"
-            "場合との位置の誤差が0になることを確認済み)。0でこの処理を無効化します"
+            "Number of rings of neighboring faces to include while a region is subdivided, "
+            "so that its shape near the boundary matches the whole mesh. The extra faces "
+            "are removed afterwards. 0 disables this"
         ),
         default=2,
         min=0,
@@ -546,15 +548,11 @@ class L0CxRMAdaptiveSubdivSettings(bpy.types.PropertyGroup):
     )
 
     transition_buffer_rings: bpy.props.IntProperty(
-        name="遷移帯の幅（リング数）",
+        name="Transition Rings",
         description=(
-            "レベル境界の低レベル側を、境界から指定リング分だけ一時的に"
-            "高レベルへ格上げして評価し、その位置を元のレベルへ向けて"
-            "徐々にブレンドします。急激な解像度差を遷移帯全体になだらかに"
-            "分散させることで、境界の縫合三角形が極端に細長くなる"
-            "（スリバー三角形）のを緩和する狙いですが、境界に極(pole)が"
-            "近いと頂点数の対応がズレて逆に非多様体や退化三角形を生む"
-            "ことが確認されています。実験的機能のため既定では0（無効）"
+            "Experimental. Number of rings on the low level side that blend from the high "
+            "level shape to the low level shape. Can create non-manifold geometry or "
+            "degenerate triangles near poles. 0 disables this"
         ),
         default=0,
         min=0,
@@ -567,21 +565,18 @@ class L0CxRMAdaptiveSubdivSettings(bpy.types.PropertyGroup):
 
 
     smooth_seam: bpy.props.BoolProperty(
-        name="境界のズレを内側へ馴染ませる",
+        name="Smooth Seam Offsets",
         description=(
-            "境界は位置を合わせて溶接しているだけで、面の向き(曲率)は"
-            "レベルごとに独立しているため段差が目立つことがあります。"
-            "境界で生じた位置補正量を、内側へ数リング分だけ減衰させながら"
-            "伝播させることで段差を馴染ませます(反復平均ではない一方向の"
-            "拡散なので、三角面化した部分でも波打ちません)"
+            "Spread the position correction made at the boundary over several rings inward "
+            "to soften visible steps"
         ),
         default=True,
         update=_mark_dirty_update,
     )
 
     smooth_seam_rings: bpy.props.IntProperty(
-        name="伝播させるリング数",
-        description="境界の位置補正量を、低レベル側の内側へ何リング分まで伝播させるか",
+        name="Seam Rings",
+        description="Number of rings on the low level side that receive the position correction",
         default=3,
         min=1,
         max=10,
@@ -589,8 +584,8 @@ class L0CxRMAdaptiveSubdivSettings(bpy.types.PropertyGroup):
     )
 
     smooth_seam_factor: bpy.props.FloatProperty(
-        name="減衰率",
-        description="1リング進むごとに補正量へ掛ける係数。小さいほど早く減衰し、影響範囲が狭くなります",
+        name="Falloff",
+        description="Factor applied to the correction at each ring. Smaller values fade out sooner",
         default=0.6,
         min=0.0,
         max=1.0,
@@ -598,33 +593,30 @@ class L0CxRMAdaptiveSubdivSettings(bpy.types.PropertyGroup):
     )
 
     edit_preview: bpy.props.BoolProperty(
-        name="編集モードでプレビュー",
+        name="Edit Mode Preview",
         description=(
-            "編集モード中は、生成済みの可変レベル結果の代わりに、ケージ全体を"
-            "基準レベルで細分化したプレビューを表示します。編集中は可変レベルの"
-            "再生成を行わない（抜けてからまとめて行う）ため、古い結果が残るのを"
-            "避ける目的です。表示は Geometry Nodes が直接行うので、編集操作への"
-            "追従は自動更新より軽快です。オフにすると編集モードではケージだけが"
-            "見えます"
+            "In Edit Mode, show the whole cage subdivided at the base level instead of the "
+            "generated result, which is not updated while editing. When off, only the cage "
+            "is shown"
         ),
         default=True,
         update=_sync_edit_preview_update,
     )
 
     level_overlay: bpy.props.BoolProperty(
-        name="レベルを色分け表示",
+        name="Level Colors",
         description=(
-            "編集モード中、面を細分化レベルごとの色で塗り、辺の上書きを太線で表示します。"
-            "属性で指定していない面(基準レベルになる面)は薄く表示されます。"
-            "3Dビューのオーバーレイを切ると一緒に消えます"
+            "In Edit Mode, color faces by level and draw edge overrides as thick lines. "
+            "Faces without a level of their own are drawn fainter. Hidden together with "
+            "the viewport overlays"
         ),
         default=True,
         update=_overlay_redraw_update,
     )
 
     level_overlay_opacity: bpy.props.FloatProperty(
-        name="不透明度",
-        description="レベルの色分け表示の不透明度",
+        name="Opacity",
+        description="Opacity of the level colors",
         default=0.35,
         min=0.0,
         max=1.0,
@@ -633,22 +625,21 @@ class L0CxRMAdaptiveSubdivSettings(bpy.types.PropertyGroup):
     )
 
     follow_deformation: bpy.props.BoolProperty(
-        name="変形に追従",
+        name="Follow Deformation",
         description=(
-            "シェイプキーや前段のモディファイア(アーマチュアなど)による変形に、生成結果を"
-            "毎フレーム追従させます。ケージを「変形の精度」のレベルで一律に細分化した"
-            "プロキシを毎フレーム作るぶん、再生が少し重くなります。シェイプキーも前段の"
-            "モディファイアも無いオブジェクトでは何もしません"
+            "Make the result follow shape keys and the modifiers above it, such as "
+            "Armature, on every frame. This makes playback slightly slower. Has no effect "
+            "on objects without shape keys or modifiers above"
         ),
         default=True,
         update=_mark_dirty_update,
     )
 
     deform_level: bpy.props.IntProperty(
-        name="変形の精度",
+        name="Deform Accuracy",
         description=(
-            "変形を読み取るプロキシの細分化レベルです。高いほど曲げたときの形が正確になり、"
-            "再生は重くなります"
+            "Subdivision level of the proxy used to read the deformation. Higher values "
+            "follow bends more accurately but play back slower"
         ),
         default=2,
         min=0,
@@ -657,12 +648,11 @@ class L0CxRMAdaptiveSubdivSettings(bpy.types.PropertyGroup):
     )
 
     live_update: bpy.props.BoolProperty(
-        name="自動更新",
+        name="Auto Update",
         description=(
-            "編集モードを抜けたときにメッシュが変更されていれば、自動で再生成します。"
-            "上記の設定を変更したときも再生成します。スカルプトモードなど編集モード以外での変更や"
-            "前段のモディファイアの変更では再生成しないため、その場合は「生成 / 更新」を"
-            "実行してください"
+            "Regenerate when you leave Edit Mode after changing the mesh, or when you "
+            "change a setting. Sculpting and changes to the modifiers above are not "
+            "detected, so use Generate / Update after those"
         ),
         default=False,
         update=_mark_dirty_update,

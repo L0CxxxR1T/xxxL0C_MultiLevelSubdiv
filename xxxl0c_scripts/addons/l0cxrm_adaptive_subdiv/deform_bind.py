@@ -16,6 +16,7 @@
 import bpy
 import numpy as np
 from mathutils import bvhtree, geometry
+from bpy.app.translations import pgettext_rpt as rpt_
 
 from .gn_eval import TEMP_OBJECT_PREFIX, evaluate_with_node_group
 
@@ -127,7 +128,7 @@ def bind_to_proxy(context, out_mesh, src_mesh, level, vert_src_faces, node_group
         normals = [n.vector.copy() for n in proxy.vertex_normals]
         src_attr = proxy.attributes.get(_SRC_FACE_ATTR)
         if src_attr is None:
-            raise RuntimeError("プロキシの評価で元の面の情報が失われました")
+            raise RuntimeError(rpt_("The source face data was lost while evaluating the proxy"))
 
         tris = []
         tri_src = []
@@ -164,7 +165,7 @@ def bind_to_proxy(context, out_mesh, src_mesh, level, vert_src_faces, node_group
                 if best is not None:
                     tri_index = best[1]
             if tri_index is None:
-                raise RuntimeError("変形のバインド先の面が見つかりませんでした")
+                raise RuntimeError(rpt_("Could not find a face to bind the deformation to"))
 
             tri = tris[tri_index]
             a, b, c = (positions[i] for i in tri)

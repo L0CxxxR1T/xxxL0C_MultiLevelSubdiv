@@ -1,11 +1,19 @@
 """RM Adaptive Subdivision のオペレータ群。"""
 
+import bmesh
 import bpy
+from bpy.app.translations import pgettext_rpt as rpt_
 
 from . import apply_shapes
 from . import core
 from . import display
-from .properties import EDGE_LEVEL_ATTR_NAME, EDGE_LEVEL_NONE, LEVEL_ATTR_NAME, sync_node_inputs
+from .properties import (
+    EDGE_LEVEL_ATTR_NAME,
+    EDGE_LEVEL_NONE,
+    LEVEL_ATTR_NAME,
+    LEVEL_NONE,
+    sync_node_inputs,
+)
 
 
 def _get_active_mesh_object(context):
@@ -13,6 +21,20 @@ def _get_active_mesh_object(context):
     if obj is None or obj.type != 'MESH':
         return None
     return obj
+
+
+def _ensure_int_layer(elements, name, unset):
+    """BMesh の面または辺の Int レイヤーを取得する。無ければ全要素を unset の値にして作る。
+
+    新規レイヤーは0(=細分化しない)で埋まるため、そのままだと触っていない要素まで
+    細分化されなくなる。
+    """
+    layer = elements.layers.int.get(name)
+    if layer is None:
+        layer = elements.layers.int.new(name)
+        for element in elements:
+            element[layer] = unset
+    return layer
 
 
 def apply_build_result(context, src_obj, settings, result):
@@ -72,8 +94,8 @@ def apply_build_result(context, src_obj, settings, result):
 
 class L0CxRM_OT_adaptive_generate(bpy.types.Operator):
     bl_idname = "l0cxrm_adaptive.generate"
-    bl_label = "生成 / 更新"
-    bl_description = "面属性による可変細分化レベルを適用したメッシュを生成、または更新します"
+    bl_label = "Generate / Update"
+    bl_description = "Generate or update the mesh subdivided with per-face levels"
     bl_options = {'REGISTER', 'UNDO'}
 
     @classmethod
@@ -104,7 +126,7 @@ class L0CxRM_OT_adaptive_generate(bpy.types.Operator):
 
         apply_build_result(context, src_obj, settings, result)
 
-        self.report({'INFO'}, f"'{src_obj.name}' の細分化結果を更新しました")
+        self.report({'INFO'}, rpt_("Updated the subdivision result of '{name}'").format(name=src_obj.name))
         return {'FINISHED'}
 
 
@@ -129,11 +151,11 @@ def _remove_output(src_obj):
 
 class L0CxRM_OT_adaptive_apply(bpy.types.Operator):
     bl_idname = "l0cxrm_adaptive.apply"
-    bl_label = "適用（シェイプキーを保持）"
+    bl_label = "Apply (Keep Shape Keys)"
     bl_description = (
-        "細分化結果を実際のメッシュに変換し、シェイプキーの形・値・ドライバーを引き継ぎます。"
-        "これより上にある有効なモディファイアも一緒に適用しますが、アーマチュアは残します。"
-        "適用後は「有効」がオフになります"
+        "Convert the result to a real mesh and keep the shapes, values and drivers of "
+        "shape keys. Enabled modifiers above are applied as well, except Armature. "
+        "Adaptive subdivision is turned off on the object afterwards"
     )
     bl_options = {'REGISTER', 'UNDO'}
 
@@ -143,10 +165,10 @@ class L0CxRM_OT_adaptive_apply(bpy.types.Operator):
         if obj is None or obj.mode != 'OBJECT':
             return False
         if not obj.is_editable or not obj.data.is_editable:
-            cls.poll_message_set("リンクされたデータには適用できません")
+            cls.poll_message_set(rpt_("Cannot apply to linked data"))
             return False
         if obj.modifiers.get(display.DISPLAY_MODIFIER_NAME) is None:
-            cls.poll_message_set("先に「生成 / 更新」を実行してください")
+            cls.poll_message_set(rpt_("Run Generate / Update first"))
             return False
         return obj.rm_adaptive_subdiv.node_group is not None
 
@@ -170,15 +192,17 @@ class L0CxRM_OT_adaptive_apply(bpy.types.Operator):
 
         for warning in warnings:
             self.report({'WARNING'}, warning)
-        suffix = f"（シェイプキー {key_count} 個を保持）" if key_count else ""
-        self.report({'INFO'}, f"'{src_obj.name}' に細分化結果を適用しました{suffix}")
+        suffix = rpt_(" ({count} shape keys kept)").format(count=key_count) if key_count else ""
+        self.report({'INFO'}, rpt_(
+            "Applied the subdivision result to '{name}'{suffix}"
+        ).format(name=src_obj.name, suffix=suffix))
         return {'FINISHED'}
 
 
 class L0CxRM_OT_adaptive_clear_output(bpy.types.Operator):
     bl_idname = "l0cxrm_adaptive.clear_output"
-    bl_label = "結果を削除"
-    bl_description = "生成結果と、それを表示するモディファイアを取り除きます"
+    bl_label = "Clear Result"
+    bl_description = "Remove the generated result and the modifier that shows it"
     bl_options = {'REGISTER', 'UNDO'}
 
     @classmethod
@@ -193,14 +217,20 @@ class L0CxRM_OT_adaptive_clear_output(bpy.types.Operator):
 
     def execute(self, context):
         if _remove_output(_get_active_mesh_object(context)):
-            self.report({'INFO'}, "複製元の生成結果を参照していたため、参照のみ解除しました")
+            self.report({'INFO'}, rpt_(
+                "The result belongs to the object this one was duplicated from, so only the "
+                "reference was removed"
+            ))
         return {'FINISHED'}
 
 
 class L0CxRM_OT_adaptive_ensure_attribute(bpy.types.Operator):
     bl_idname = "l0cxrm_adaptive.ensure_attribute"
-    bl_label = "属性を作成"
-    bl_description = f"'{LEVEL_ATTR_NAME}' 面属性が無ければ作成し、基準レベルで初期化します"
+    bl_label = "Create Attribute"
+    bl_description = (
+        "Create the subdivision_level face attribute. All faces use the base level "
+        "until you set their levels"
+    )
     bl_options = {'REGISTER', 'UNDO'}
 
     @classmethod
@@ -210,30 +240,33 @@ class L0CxRM_OT_adaptive_ensure_attribute(bpy.types.Operator):
     def execute(self, context):
         obj = _get_active_mesh_object(context)
         mesh = obj.data
-        settings = obj.rm_adaptive_subdiv
 
-        attr = mesh.attributes.get(LEVEL_ATTR_NAME)
-        if attr is None:
+        if LEVEL_ATTR_NAME in mesh.attributes:
+            self.report({'INFO'}, rpt_("The '{name}' attribute already exists").format(name=LEVEL_ATTR_NAME))
+            return {'CANCELLED'}
+
+        if obj.mode == 'EDIT':
+            bm = bmesh.from_edit_mesh(mesh)
+            _ensure_int_layer(bm.faces, LEVEL_ATTR_NAME, LEVEL_NONE)
+            bmesh.update_edit_mesh(mesh)
+        else:
             attr = mesh.attributes.new(name=LEVEL_ATTR_NAME, type='INT', domain='FACE')
-
-        for item in attr.data:
-            item.value = settings.base_level
-
-        mesh.update()
-        self.report({'INFO'}, f"'{LEVEL_ATTR_NAME}' 属性を初期化しました")
+            attr.data.foreach_set("value", [LEVEL_NONE] * len(attr.data))
+            mesh.update()
+        self.report({'INFO'}, rpt_("Created the '{name}' attribute").format(name=LEVEL_ATTR_NAME))
         return {'FINISHED'}
 
 
 class L0CxRM_OT_adaptive_set_face_level(bpy.types.Operator):
     bl_idname = "l0cxrm_adaptive.set_face_level"
-    bl_label = "選択面にレベルを設定"
+    bl_label = "Set Level on Selected Faces"
     bl_description = (
-        "編集モードで選択中の面に subdivision_level 属性を書き込みます"
-        "（0 は細分化なし、元メッシュのままになります）"
+        "Write the level to the subdivision_level attribute of the selected faces. 0 "
+        "keeps the original face"
     )
     bl_options = {'REGISTER', 'UNDO'}
 
-    level: bpy.props.IntProperty(name="レベル", default=1, min=0, max=6)
+    level: bpy.props.IntProperty(name="Level", default=1, min=0, max=6)
 
     @classmethod
     def poll(cls, context):
@@ -241,15 +274,11 @@ class L0CxRM_OT_adaptive_set_face_level(bpy.types.Operator):
         return obj is not None and obj.mode == 'EDIT'
 
     def execute(self, context):
-        import bmesh as bmesh_module
-
         obj = _get_active_mesh_object(context)
         mesh = obj.data
 
-        bm = bmesh_module.from_edit_mesh(mesh)
-        layer = bm.faces.layers.int.get(LEVEL_ATTR_NAME)
-        if layer is None:
-            layer = bm.faces.layers.int.new(LEVEL_ATTR_NAME)
+        bm = bmesh.from_edit_mesh(mesh)
+        layer = _ensure_int_layer(bm.faces, LEVEL_ATTR_NAME, LEVEL_NONE)
 
         count = 0
         for face in bm.faces:
@@ -257,26 +286,28 @@ class L0CxRM_OT_adaptive_set_face_level(bpy.types.Operator):
                 face[layer] = self.level
                 count += 1
 
-        bmesh_module.update_edit_mesh(mesh)
+        bmesh.update_edit_mesh(mesh)
         # プレビューはここでは触らない(編集モードの出入り以外で表示を切り替えない)。
         # 編集モードを抜けた時点で再生成されるよう、再生成待ちにだけ入れておく
         from . import live_update
         live_update.mark_dirty(obj)
-        self.report({'INFO'}, f"{count} 面にレベル {self.level} を設定しました")
+        self.report({'INFO'}, rpt_(
+            "Set level {level} on {count} faces"
+        ).format(count=count, level=self.level))
         return {'FINISHED'}
 
 
 class L0CxRM_OT_adaptive_set_edge_level(bpy.types.Operator):
     bl_idname = "l0cxrm_adaptive.set_edge_level"
-    bl_label = "選択辺にレベルを設定"
+    bl_label = "Set Level on Selected Edges"
     bl_description = (
-        "編集モードで選択中の辺に subdivision_level_edge 属性を書き込み、その辺に沿った"
-        "分割を抑えます（0 はその辺を分割しません。-1 で上書きを解除します）。"
-        "指定していない隣の面へは、1列ごとに段階的に元の分割へ戻します"
+        "Write the level to the subdivision_level_edge attribute of the selected edges "
+        "to limit subdivision along them. 0 keeps the edge undivided and -1 clears the "
+        "override. Neighboring faces return to normal step by step"
     )
     bl_options = {'REGISTER', 'UNDO'}
 
-    level: bpy.props.IntProperty(name="レベル", default=0, min=EDGE_LEVEL_NONE, max=6)
+    level: bpy.props.IntProperty(name="Level", default=0, min=EDGE_LEVEL_NONE, max=6)
 
     @classmethod
     def poll(cls, context):
@@ -284,18 +315,11 @@ class L0CxRM_OT_adaptive_set_edge_level(bpy.types.Operator):
         return obj is not None and obj.mode == 'EDIT'
 
     def execute(self, context):
-        import bmesh as bmesh_module
-
         obj = _get_active_mesh_object(context)
         mesh = obj.data
 
-        bm = bmesh_module.from_edit_mesh(mesh)
-        layer = bm.edges.layers.int.get(EDGE_LEVEL_ATTR_NAME)
-        if layer is None:
-            layer = bm.edges.layers.int.new(EDGE_LEVEL_ATTR_NAME)
-            # 新規レイヤーは0(=分割しない)で埋まるため、先に全辺を「上書きなし」にする
-            for edge in bm.edges:
-                edge[layer] = EDGE_LEVEL_NONE
+        bm = bmesh.from_edit_mesh(mesh)
+        layer = _ensure_int_layer(bm.edges, EDGE_LEVEL_ATTR_NAME, EDGE_LEVEL_NONE)
 
         count = 0
         for edge in bm.edges:
@@ -303,20 +327,22 @@ class L0CxRM_OT_adaptive_set_edge_level(bpy.types.Operator):
                 edge[layer] = self.level
                 count += 1
 
-        bmesh_module.update_edit_mesh(mesh)
+        bmesh.update_edit_mesh(mesh)
         from . import live_update
         live_update.mark_dirty(obj)
         if self.level == EDGE_LEVEL_NONE:
-            self.report({'INFO'}, f"{count} 辺のレベル上書きを解除しました")
+            self.report({'INFO'}, rpt_("Cleared the level override on {count} edges").format(count=count))
         else:
-            self.report({'INFO'}, f"{count} 辺にレベル {self.level} を設定しました")
+            self.report({'INFO'}, rpt_(
+                "Set level {level} on {count} edges"
+            ).format(count=count, level=self.level))
         return {'FINISHED'}
 
 
 class L0CxRM_OT_adaptive_sync_node_inputs(bpy.types.Operator):
     bl_idname = "l0cxrm_adaptive.sync_node_inputs"
-    bl_label = "ノード設定を読み込む"
-    bl_description = "細分化ノードグループの入力を読み取り、パネルで設定できるようにします"
+    bl_label = "Load Node Settings"
+    bl_description = "Read the inputs of the subdivision node group so that they can be edited in the panel"
     bl_options = {'REGISTER', 'UNDO'}
 
     @classmethod

@@ -14,6 +14,7 @@ from collections import Counter, defaultdict
 import bmesh
 import bpy
 from mathutils import Vector, kdtree
+from bpy.app.translations import pgettext_rpt as rpt_
 
 from .deform_bind import bind_to_proxy, needs_binding
 from .gn_eval import evaluate_upstream_mesh, evaluate_with_node_group
@@ -210,13 +211,17 @@ def _plan_edge_overrides(bm_src, edge_levels, face_levels):
     warnings = []
     if ignored:
         warnings.append(
-            f"辺レベルの上書きを {ignored} 本の辺で無視しました"
-            f"(四角以外の面、非多様体、レベル差2以上の境界に接しています)"
+            rpt_(
+                "Ignored the level override on {count} edges (they touch non-quad faces, "
+                "non-manifold geometry or a boundary with a level difference of 2 or more)"
+            ).format(count=ignored)
         )
     if conflicts:
         warnings.append(
-            f"辺レベルの上書きを {conflicts} 本の辺で無視しました"
-            f"(縦横両方の向きに上書きがかかる面で、段階的に戻せません)"
+            rpt_(
+                "Ignored the level override on {count} edges (a face has overrides in both "
+                "directions and cannot return to normal step by step)"
+            ).format(count=conflicts)
         )
     plan = {}
     for index, target in targets.items():
@@ -268,7 +273,9 @@ def _collapse_edge_rows(mesh, targets, level, quad_faces, triangulate=True):
         src_layer = bm.edges.layers.int.get(_SRC_EDGE_LAYER)
         face_layer = bm.faces.layers.int.get(_SRC_FACE_LAYER)
         if src_layer is None or face_layer is None:
-            raise RuntimeError("辺レベルの上書きに必要な一時属性が評価後に失われました")
+            raise RuntimeError(rpt_(
+                "Temporary attributes needed for edge overrides were lost during evaluation"
+            ))
 
         children = defaultdict(list)
         for e in bm.edges:
@@ -295,19 +302,21 @@ def _collapse_edge_rows(mesh, targets, level, quad_faces, triangulate=True):
             current = edge.other_vert(vert)
             while cage_edge(current) is None:
                 if len(current.link_edges) != 4:
-                    raise RuntimeError("分割線が面の途中で途切れました")
+                    raise RuntimeError(rpt_("A dividing line ended in the middle of a face"))
                 faces = set(edge.link_faces)
                 straight = [
                     e for e in current.link_edges
                     if e is not edge and not (set(e.link_faces) & faces)
                 ]
                 if len(straight) != 1:
-                    raise RuntimeError("分割線の続きが決まりませんでした")
+                    raise RuntimeError(rpt_("Could not determine where a dividing line continues"))
                 edge = straight[0]
                 segments.append(edge)
                 current = edge.other_vert(current)
             if len(segments) != count:
-                raise RuntimeError("面を横切る分割線の長さが細分化レベルと合いません")
+                raise RuntimeError(rpt_(
+                    "The length of a dividing line across a face does not match its level"
+                ))
             return segments, current
 
         dissolve = set()
@@ -315,7 +324,9 @@ def _collapse_edge_rows(mesh, targets, level, quad_faces, triangulate=True):
         for src, edges in children.items():
             ordered, closed = _order_edge_path(edges)
             if ordered is None or closed or len(ordered) != count + 1:
-                raise RuntimeError(f"辺 {src} の分割点を並べられませんでした")
+                raise RuntimeError(rpt_(
+                    "Could not order the division points of edge {edge}"
+                ).format(edge=src))
             for position in range(1, count):
                 row_level = _row_level(position, level)
                 if row_level <= targets[src]:
@@ -1036,23 +1047,32 @@ def _match_loops(loops, edge_targets):
 
     for low, high in inexact_pairs:
         warnings.append(
-            f"レベル{low.level}の境界(頂点数{len(low.vert_indices)})に対応する、"
-            f"頂点数{_expected_high_count(low, low.level + 1, edge_targets)}ちょうどの輪が見つかりませんでした。"
-            f"重心が最も近い輪(頂点数{len(high.vert_indices)})で代用しています"
+            rpt_(
+                "No loop with exactly {expected} vertices matches the level {level} boundary "
+                "({count} vertices). Used the loop with the nearest center instead ({used} "
+                "vertices)"
+            ).format(
+                level=low.level,
+                count=len(low.vert_indices),
+                expected=_expected_high_count(low, low.level + 1, edge_targets),
+                used=len(high.vert_indices),
+            )
         )
 
     # どのペアにも入らなかった輪は縫合されず、開いた境界として残る。
     # レベル差2以上の隣接(例: レベル0とレベル2が接している)で起きる
     orphans = [loop for loop in loops if loop_ids[id(loop)] not in used]
     if orphans:
-        detail = "、".join(
-            f"レベル{loop.level}(頂点数{len(loop.vert_indices)})" for loop in orphans[:3]
+        detail = ", ".join(
+            rpt_("level {level} ({count} vertices)").format(level=loop.level, count=len(loop.vert_indices))
+            for loop in orphans[:3]
         )
         if len(orphans) > 3:
-            detail += " ほか"
+            detail += rpt_(" and more")
         warnings.append(
-            f"縫合相手が見つからない境界が{len(orphans)}個あります({detail})。"
-            f"そこは縫合されずに開いたままになります"
+            rpt_(
+                "{count} boundaries have nothing to stitch to ({detail}). They are left open"
+            ).format(count=len(orphans), detail=detail)
         )
 
     return pairs, warnings
@@ -1294,8 +1314,10 @@ def _stitch_pair(bm_all, low_loop, high_loop, stitched_vert_indices, smooth_ring
 
     if not _loops_are_intact(bm_all, low_loop, high_loop):
         warnings.append(
-            f"レベル{low_loop.level}とレベル{high_loop.level}の境界情報が、直前の縫合で"
-            f"ずれてしまったため最近傍スナップ方式にフォールバックしました"
+            rpt_(
+                "The boundary between levels {low} and {high} was shifted by an earlier "
+                "stitch, so nearest-point snapping was used"
+            ).format(low=low_loop.level, high=high_loop.level)
         )
         _stitch_pair_fallback(
             bm_all, low_loop, high_loop, stitched_vert_indices, smooth_rings,
@@ -1317,10 +1339,16 @@ def _stitch_pair(bm_all, low_loop, high_loop, stitched_vert_indices, smooth_ring
         or len(ordered_high) != _expected_high_count(low_loop, high_loop.level, edge_targets)
     ):
         warnings.append(
-            f"レベル{low_loop.level}の境界(頂点数{len(low_loop.vert_indices)})とレベル"
-            f"{high_loop.level}の境界(頂点数{len(high_loop.vert_indices)})が周回順対応付けの"
-            f"前提(頂点数が対応する、輪が単純に閉じている)を満たさないため、"
-            f"最近傍スナップ方式にフォールバックしました"
+            rpt_(
+                "The level {low} boundary ({low_count} vertices) and the level {high} boundary "
+                "({high_count} vertices) cannot be matched in order, so nearest-point snapping "
+                "was used"
+            ).format(
+                low=low_loop.level,
+                low_count=len(low_loop.vert_indices),
+                high=high_loop.level,
+                high_count=len(high_loop.vert_indices),
+            )
         )
         _stitch_pair_fallback(
             bm_all, low_loop, high_loop, stitched_vert_indices, smooth_rings,
@@ -1695,7 +1723,7 @@ def _zip_images(outer, inner, closed=True):
     for a in outer:
         candidates = {w for f in a.link_faces for w in f.verts if w in position}
         if not candidates:
-            raise ValueError("内側の輪へ対応が取れない頂点があります")
+            raise ValueError(rpt_("Some vertices have no match on the inner loop"))
         best = min(candidates, key=lambda w: ((w.co - a.co).length_squared, position[w]))
         images.append(position[best])
 
@@ -1708,7 +1736,7 @@ def _zip_images(outer, inner, closed=True):
             or images[-1] != m - 1
             or any(b < a for a, b in zip(images, images[1:]))
         ):
-            raise ValueError("内側の線との対応が端から端まで順に並びません")
+            raise ValueError(rpt_("The inner line cannot be matched in order from end to end"))
         return inner, images
 
     forward = backward = 0
@@ -1726,7 +1754,7 @@ def _zip_images(outer, inner, closed=True):
 
     total = sum((images[(i + 1) % len(images)] - images[i]) % m for i in range(len(images)))
     if total != m:
-        raise ValueError("内側の輪との対応が周回順になりません")
+        raise ValueError(rpt_("The inner loop cannot be matched in order"))
     return inner, images
 
 
@@ -1789,9 +1817,9 @@ def _plan_step(boundary, closed, low_cos, k, claimed, seam_layer):
                     removed.add(f)
                     row.append(f)
         if not row:
-            raise ValueError("内側へ剥がせる面がありません")
+            raise ValueError(rpt_("There are no faces to peel inward"))
         if any(f in claimed for f in row):
-            raise ValueError("別の境界の段付き縫合と重なります")
+            raise ValueError(rpt_("Overlaps the stepped stitching of another boundary"))
 
         inner_edges = []
         seen_edges = set()
@@ -1804,13 +1832,15 @@ def _plan_step(boundary, closed, low_cos, k, claimed, seam_layer):
                     inner_edges.append(e)
         inner, inner_closed = _order_edge_path(inner_edges)
         if inner is None or inner_closed != closed:
-            raise ValueError("内側の輪が1本の閉曲線/線になりません(領域が細すぎます)")
+            raise ValueError(rpt_(
+                "The inner loop is not a single closed loop or line (the region is too narrow)"
+            ))
 
         allowed = set(loops[-1]) | set(inner)
         for f in row:
             for v in f.verts:
                 if v not in allowed:
-                    raise ValueError("剥がす列の形が不規則です")
+                    raise ValueError(rpt_("The row to peel has an irregular shape"))
                 if v in boundary_set:
                     continue
                 for e in v.link_edges:
@@ -1819,7 +1849,7 @@ def _plan_step(boundary, closed, low_cos, k, claimed, seam_layer):
                     # 開いた線の列はメッシュの縁(元から開いていたエッジ)に接してよい
                     naked = seam_layer is not None and e[seam_layer] == 0
                     if closed or not naked:
-                        raise ValueError("別の境界や開いた縁に届きます")
+                        raise ValueError(rpt_("Reaches another boundary or an open edge"))
 
         plan.rows.append(row)
         loops.append(inner)
@@ -1851,7 +1881,7 @@ def _plan_step(boundary, closed, low_cos, k, claimed, seam_layer):
             new.pop()
             mapping = [0 if x == len(new) else x for x in mapping]
         if len(new) < (3 if closed else 2):
-            raise ValueError("内側の輪が小さすぎます")
+            raise ValueError(rpt_("The inner loop is too small"))
         kept.append(new)
         maps.append(mapping)
 
@@ -2002,18 +2032,22 @@ def _step_down_region(mesh, level, lower_loops, lower_cos, used_lower, face_neig
                     # 2段以上低い相手と接しているのに組が作れない。放っておくと穴になる
                     raise _StepFailed(
                         src_faces,
-                        f"レベル{level}とレベル{adjacent_gap.level}の境界: 頂点数の対応が取れません",
+                        rpt_(
+                            "Boundary between levels {high} and {low}: vertex counts do not match"
+                        ).format(high=level, low=adjacent_gap.level),
                     )
                 continue
 
             _distance, li, low, k = best
             try:
                 if ordered is None:
-                    raise ValueError("境界が1本の閉曲線/線になりません")
+                    raise ValueError(rpt_("The boundary is not a single closed loop or line"))
                 plan = _plan_step(ordered, closed, lower_cos[li], k, claimed, seam_layer)
             except ValueError as exc:
                 raise _StepFailed(
-                    src_faces, f"レベル{level}とレベル{low.level}の境界: {exc}"
+                    src_faces, rpt_(
+                        "Boundary between levels {high} and {low}: {reason}"
+                    ).format(high=level, low=low.level, reason=exc)
                 ) from exc
             used_lower.add(li)
             plans.append((plan, low.level + 1))
@@ -2046,7 +2080,7 @@ def build_adaptive_mesh(context, src_obj, settings, bind_level=None):
     """
     node_group = settings.node_group
     if node_group is None:
-        raise RuntimeError("ノードグループが設定されていません")
+        raise RuntimeError(rpt_("No node group is set"))
 
     # 入力は「表示用モディファイアより前段までを評価した結果」。前段が無ければ生メッシュ
     upstream_mesh = evaluate_upstream_mesh(context, src_obj)
@@ -2079,8 +2113,10 @@ def build_adaptive_mesh(context, src_obj, settings, bind_level=None):
             and upstream_mesh.attributes.get(LEVEL_ATTR_NAME) is None
         ):
             result.warnings.append(
-                f"前段のモディファイアを通したところ '{LEVEL_ATTR_NAME}' 属性が失われたため、"
-                f"すべての面が基準レベル({settings.base_level})になります"
+                rpt_(
+                    "The modifiers above removed the '{name}' attribute, so all faces use the base "
+                    "level ({level})"
+                ).format(name=LEVEL_ATTR_NAME, level=settings.base_level)
             )
 
         # 隣接情報はレベル差のクランプと文脈スカートの両方で使う
@@ -2099,10 +2135,12 @@ def build_adaptive_mesh(context, src_obj, settings, bind_level=None):
                     requested_levels, vertex_faces, settings.base_level, forced_faces
                 )
                 if fallen:
-                    reason = f"({step_failures[0]})" if step_failures else ""
+                    reason = f" ({step_failures[0]})" if step_failures else ""
                     warnings.append(
-                        f"レベル差が2以上で段付き縫合できない箇所があったため、{len(fallen)}面を"
-                        f"基準レベル({settings.base_level})へフォールバックしました{reason}"
+                        rpt_(
+                            "{count} faces fell back to the base level ({level}) because a level "
+                            "difference of 2 or more could not be stitched in steps{reason}"
+                        ).format(count=len(fallen), level=settings.base_level, reason=reason)
                     )
             try:
                 result.mesh, vert_src_faces = _assemble_adaptive_mesh(
@@ -2116,7 +2154,9 @@ def build_adaptive_mesh(context, src_obj, settings, bind_level=None):
                     # 失敗箇所の面が特定できない。レベル差2以上の面をまとめて落とす
                     new_faces = _gap_faces(face_levels, vertex_faces) - forced_faces
                     if not new_faces:
-                        raise RuntimeError(f"段付き縫合に失敗しました: {exc.reason}") from exc
+                        raise RuntimeError(rpt_(
+                            "Stepped stitching failed: {reason}"
+                        ).format(reason=exc.reason)) from exc
                 forced_faces |= new_faces
                 continue
             if bind_level is not None:
@@ -2135,10 +2175,14 @@ def build_adaptive_mesh(context, src_obj, settings, bind_level=None):
                         node_group, socket_overrides,
                     )
                 except RuntimeError as exc:
-                    warnings.append(f"変形への追従を設定できませんでした: {exc}")
+                    warnings.append(rpt_(
+                        "Could not set up deformation following: {error}"
+                    ).format(error=exc))
             result.warnings.extend(warnings)
             return result
-        raise RuntimeError(f"段付き縫合のやり直しが収束しませんでした: {step_failures[-1]}")
+        raise RuntimeError(rpt_(
+            "Stepped stitching did not converge: {reason}"
+        ).format(reason=step_failures[-1]))
     finally:
         bm_src.free()
         if upstream_mesh is not None:

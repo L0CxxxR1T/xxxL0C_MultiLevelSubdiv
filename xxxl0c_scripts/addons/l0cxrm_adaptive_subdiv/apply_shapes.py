@@ -7,6 +7,7 @@
 import bmesh
 import bpy
 import numpy as np
+from bpy.app.translations import pgettext_rpt as rpt_
 
 from .core import build_adaptive_mesh
 from .deform_bind import evaluate_proxy, positions_from_proxy, remove_binding
@@ -114,8 +115,10 @@ def _build_shapes(context, rest_obj, keys, bound_mesh, level, settings):
             )
             if positions is None:
                 raise RuntimeError(
-                    f"シェイプキー '{name}' の形では、前段のモディファイアを通したメッシュの構成が"
-                    f"変わるため適用できません（ミラーの結合やウェルドなどの設定を確認してください）"
+                    rpt_(
+                        "Cannot apply because the modifiers above change the mesh structure in the "
+                        "shape key '{name}'. Check settings such as Mirror merge or Weld"
+                    ).format(name=name)
                 )
             # 差分で足すので、シェイプが動かしていない頂点は基準とぴったり同じ座標になる
             shapes[name] = (base + (positions - rest_positions).ravel()).astype(np.float32)
@@ -169,7 +172,10 @@ def apply_with_shape_keys(context, src_obj, settings):
         mesh = src_obj.data
         if mesh.users - int(mesh.use_fake_user) > 1:
             # メッシュを共有している他のオブジェクトまで変えないよう、自分専用にする
-            result.warnings.append("メッシュが他と共有されていたため、複製してから適用しました")
+            result.warnings.append(rpt_(
+                "The mesh was shared with other objects, so it was made single-user before "
+                "applying"
+            ))
             mesh = mesh.copy()
             src_obj.data = mesh
         _write_mesh(mesh, result_mesh, shapes)

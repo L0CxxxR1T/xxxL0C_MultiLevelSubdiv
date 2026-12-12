@@ -7,6 +7,7 @@ RM_SubdivisionSurface と同じく、メッシュの crease_edge / crease_vert �
 """
 
 import bpy
+from bpy.app.translations import pgettext_rpt as rpt_
 
 STANDARD_NODE_GROUP_NAME = "L0CxRM_AdaptiveSubdiv_Standard"
 
@@ -62,13 +63,17 @@ def _add_menu_switch(node_group, group_input, subdiv, exposed_name, target_name,
     for name in items:
         socket = switch.inputs.get(name)
         if socket is None:
-            raise RuntimeError(f"Menu Switch に項目 '{name}' の入力ができませんでした")
+            raise RuntimeError(rpt_(
+                "Could not create the input for the Menu Switch item '{name}'"
+            ).format(name=name))
         try:
             socket.default_value = name
         except TypeError as exc:
             raise RuntimeError(
-                f"標準の Subdivision Surface ノードの '{target_name}' に '{name}' がありません"
-                f"(Blender のバージョンで選択肢が変わった可能性があります): {exc}"
+                rpt_(
+                    "'{socket}' of the Subdivision Surface node has no option '{name}' (the "
+                    "options may have changed in this version of Blender): {error}"
+                ).format(socket=target_name, name=name, error=exc)
             ) from exc
 
     interface_socket = next(
@@ -144,7 +149,9 @@ def ensure_standard_node_group():
     node_group = bpy.data.node_groups.get(STANDARD_NODE_GROUP_NAME)
     if node_group is not None and node_group.bl_idname != 'GeometryNodeTree':
         raise RuntimeError(
-            f"'{STANDARD_NODE_GROUP_NAME}' という名前の Geometry Nodes 以外のノードツリーがあります"
+            rpt_(
+                "A node tree named '{name}' exists but is not a Geometry Nodes tree"
+            ).format(name=STANDARD_NODE_GROUP_NAME)
         )
     if node_group is None:
         node_group = bpy.data.node_groups.new(STANDARD_NODE_GROUP_NAME, 'GeometryNodeTree')

@@ -12,6 +12,7 @@ import gpu
 from bpy.app.handlers import persistent
 from gpu_extras.batch import batch_for_shader
 from mathutils import Matrix
+from bpy.app.translations import pgettext_iface as iface_
 
 from .properties import EDGE_LEVEL_ATTR_NAME, LEVEL_ATTR_NAME
 
@@ -213,12 +214,12 @@ def _legend_rows(objects):
     for level, fallback in sorted(face_keys):
         label = f"L{level}"
         if level == 0:
-            label += "（細分化なし）"
+            label += iface_(" (not subdivided)")
         if fallback:
-            label += "（未指定の面）"
+            label += iface_(" (unset faces)")
         rows.append((label, (*level_color(level), _FALLBACK_ALPHA_SCALE if fallback else 1.0)))
     for value in sorted(edge_values):
-        rows.append((f"辺の上書き {value}", (*level_color(value), 1.0)))
+        rows.append((iface_("Edge Override {level}").format(level=value), (*level_color(value), 1.0)))
     return rows
 
 
@@ -267,7 +268,7 @@ def _draw_legend():
             blf.draw(font_id, label)
             y += line_height
         blf.position(font_id, x, y, 0)
-        blf.draw(font_id, "細分化レベル")
+        blf.draw(font_id, iface_("Subdivision Levels"))
     finally:
         blf.disable(font_id, blf.SHADOW)
         gpu.state.blend_set('NONE')

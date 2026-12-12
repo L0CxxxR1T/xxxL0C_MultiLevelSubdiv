@@ -21,6 +21,7 @@ Object Info ノードは、リンクされていないオブジェクトでも�
 """
 
 import bpy
+from bpy.app.translations import pgettext_rpt as rpt_
 
 from .deform_bind import (
     BIND_A,
@@ -100,7 +101,7 @@ def _switch_sockets(switch_node):
     """
     enabled = [socket for socket in switch_node.inputs if socket.enabled]
     if len(enabled) < 3:
-        raise RuntimeError("Switch ノードの入力ソケットを解決できませんでした")
+        raise RuntimeError(rpt_("Could not resolve the input sockets of the Switch node"))
     return enabled[0], enabled[1], enabled[2]
 
 
@@ -149,9 +150,11 @@ def _add_preview_subdiv_node(node_group, subdiv_group, level_output):
 
     if geo_in is None or geo_out is None or not level_inputs:
         print(
-            f"[L0CxRM: Adaptive Subdiv] ノードグループ '{subdiv_group.name}' に "
-            "Geometry と Level(または Viewport / Render)入力が揃っていないため、"
-            "編集モードのプレビューはケージ表示にフォールバックします"
+            rpt_(
+                "[L0CxRM: Adaptive Subdiv] Node group '{name}' does not have Geometry and "
+                "Level (or Viewport / Render) inputs, so the Edit Mode preview shows only the "
+                "cage"
+            ).format(name=subdiv_group.name)
         )
         node_group.nodes.remove(node)
         return None
@@ -440,8 +443,9 @@ def _set_result_object(modifier, helper_obj):
     object_id = identifiers.get(_OBJECT_SOCKET_NAME)
     if object_id is None:
         raise RuntimeError(
-            f"表示用ノードグループ '{modifier.node_group.name}' に入力ソケット "
-            f"'{_OBJECT_SOCKET_NAME}' が見つかりません"
+            rpt_(
+                "The display node group '{name}' has no input socket '{socket}'"
+            ).format(name=modifier.node_group.name, socket=_OBJECT_SOCKET_NAME)
         )
     getattr(modifier.properties.inputs, object_id).value = helper_obj
 
@@ -664,8 +668,10 @@ def sync_edit_preview(obj, force=False):
                 changed = True
         except TypeError as exc:
             print(
-                f"[L0CxRM: Adaptive Subdiv] 編集プレビューの '{socket_name}' に "
-                f"'{value}' を設定できませんでした: {exc}"
+                rpt_(
+                    "[L0CxRM: Adaptive Subdiv] Could not set '{socket}' to '{value}' in the edit "
+                    "preview: {error}"
+                ).format(socket=socket_name, value=value, error=exc)
             )
 
     # プレビューしないときは編集モードで結果を出さない(ケージだけが見える従来の挙動)

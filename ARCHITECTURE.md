@@ -84,7 +84,7 @@
 
 ### operators.py
 
-`l0cxrm_adaptive.generate` / `apply` / `clear_output` / `ensure_attribute` / `set_face_level` / `set_edge_level`。`apply_build_result()`が手動生成とライブ更新に共通の反映処理。`generate`は編集モード中は`poll`で無効にしてある（`mesh.attributes`が読めず、全面が基準レベルへ落ちるため）。
+`l0cxrm_adaptive.generate` / `apply` / `clear_output` / `ensure_attribute` / `set_face_level` / `set_edge_level`。`apply_build_result()`が手動生成とライブ更新に共通の反映処理。`generate`は編集モード中は`poll`で無効にしてある（`mesh.attributes`が読めず、全面が基準レベルへ落ちるため）。`ensure_attribute`は属性が無いときだけ全面を`-1`（指定なし）で作り、既にある値は変えない。
 
 bmeshを経由した結果メッシュには、頂点グループの重みは残るが名前が残らない。名前が無いと表示用モディファイアを適用したときに元オブジェクトの頂点グループへ書き戻されないので、`apply_build_result()`がヘルパーに元オブジェクトと同じ順で頂点グループを作り直す。重みが指すのはグループの番号なので、順番を変えると別のグループに入る。
 
@@ -101,6 +101,10 @@ depsgraphのジオメトリ更新はきっかけにしない。反応させる�
 - 手動生成も`note_built()`でシグネチャを記録するので、直後に二重で再生成されない。
 - ハンドラは`@persistent`で、`load_post`の`_on_file_load`が内部状態を捨てる。
 - 再生成中は`suspend_handler()`でハンドラの再入を止める。
+
+### translations.py
+
+UIの日本語訳。ソースの英文がキーなので、英文を直したらここも直す。`bl_label`と`layout.operator()`の`text`はコンテキスト`Operator`、それ以外は`*`で引かれる。Blender本体に訳がある原文（`Falloff`、`Clear`など）は本体の訳が優先される。
 
 ### ui.py
 

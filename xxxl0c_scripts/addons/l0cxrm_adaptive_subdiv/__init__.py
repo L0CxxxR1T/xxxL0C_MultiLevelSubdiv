@@ -9,11 +9,12 @@ bl_info = {
     "author": "xxxL0C x Ranman",
     "version": (0, 1, 0),
     "blender": (4, 2, 0),
-    "location": "Properties > Object, View3D > Sidebar > Edit",
-    "description": "面属性による可変細分化レベルと境界縫合を行う",
+    "location": "Properties > Object, View3D > Sidebar > xxxL0C",
+    "description": "Per-face subdivision levels with stitched boundaries",
     "category": "Mesh",
 }
 
+from . import translations
 from . import properties
 from . import display
 from . import operators
@@ -21,7 +22,7 @@ from . import ui
 from . import live_update
 from . import level_overlay
 
-_modules = (properties, operators, ui, live_update, level_overlay)
+_modules = (translations, properties, operators, ui, live_update, level_overlay)
 
 def register():
     for module in _modules:

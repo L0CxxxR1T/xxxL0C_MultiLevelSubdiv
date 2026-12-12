@@ -22,6 +22,7 @@ from contextlib import contextmanager
 import bpy
 import numpy as np
 from bpy.app.handlers import persistent
+from bpy.app.translations import pgettext_rpt as rpt_
 
 from . import core
 from . import display
@@ -176,7 +177,9 @@ def note_built(obj, warnings=None):
     try:
         _last_built_signature[obj.name] = _mesh_signature(obj)
     except Exception as exc:
-        print(f"[L0CxRM: Adaptive Subdiv] シグネチャの計算に失敗しました('{obj.name}'): {exc}")
+        print(rpt_(
+            "[L0CxRM: Adaptive Subdiv] Could not compute the signature of '{name}': {error}"
+        ).format(name=obj.name, error=exc))
         _last_built_signature.pop(obj.name, None)
 
 
@@ -214,8 +217,11 @@ def _detach_duplicated_helpers():
             continue
 
         print(
-            f"[L0CxRM: Adaptive Subdiv] '{obj.name}' が複製元の生成結果を参照していたため、"
-            f"参照を解除しました(生成し直すと自分の結果が作られます)"
+            rpt_(
+                "[L0CxRM: Adaptive Subdiv] '{name}' was using the result of the object it was "
+                "duplicated from, so the reference was removed. Generate again to create its "
+                "own result"
+            ).format(name=obj.name)
         )
         settings.output_object = None
         display.remove_display_modifier(obj)
@@ -347,7 +353,9 @@ def _process_dirty_objects():
         try:
             signature = _mesh_signature(obj)
         except Exception as exc:
-            print(f"[L0CxRM: Adaptive Subdiv] シグネチャの計算に失敗しました('{name}'): {exc}")
+            print(rpt_(
+                "[L0CxRM: Adaptive Subdiv] Could not compute the signature of '{name}': {error}"
+            ).format(name=name, error=exc))
             signature = None
 
         if (
@@ -371,7 +379,9 @@ def _process_dirty_objects():
             if signature is not None:
                 _last_built_signature[name] = signature
         except Exception as exc:
-            print(f"[L0CxRM: Adaptive Subdiv] ライブ更新に失敗しました('{name}'): {exc}")
+            print(rpt_(
+                "[L0CxRM: Adaptive Subdiv] Live update failed for '{name}': {error}"
+            ).format(name=name, error=exc))
         finally:
             _regen_in_progress.discard(name)
 
