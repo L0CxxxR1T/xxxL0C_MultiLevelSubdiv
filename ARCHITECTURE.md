@@ -6,7 +6,7 @@
 
 ### properties.py
 
-設定は`Object.rm_adaptive_subdiv`（`L0CxRMAdaptiveSubdivSettings`）。`LEVEL_ATTR_NAME` / `DEFAULT_NODE_GROUP_NAME`定数もここにある。各プロパティの`update`コールバックが`live_update.mark_dirty`を呼ぶ。`engine`（ノードグループ / 標準ノード）は`node_group`から算出するget/set。
+設定は`Object.rm_adaptive_subdiv`（`L0CxRMAdaptiveSubdivSettings`）。`LEVEL_ATTR_NAME` / `DEFAULT_NODE_GROUP_NAME`定数もここにある。各プロパティの`update`コールバックが`live_update.mark_dirty`を呼ぶ。`engine`（ノードグループ / 標準ノード）は`node_group`から算出するget/set。「有効」にした時点で`node_group`が未設定なら標準ノードを選び、設定済みのグループは変えない。`DEFAULT_NODE_GROUP_NAME`は「ノードグループ」へ切り替えたときにだけ使う。
 
 パネルのノード設定は`node_inputs`（`L0CxRMNodeInputValue`のコレクション、ソケット名がキー）に持つ。細分化グループのインターフェースからレベル以外の入力（`node_input_sockets()`、除外は`LEVEL_SOCKET_NAMES`）を読んでパネルに並べる。
 
@@ -18,7 +18,7 @@
 
 ### standard_group.py
 
-標準の`Subdivision Surface`ノードを包んだグループ`L0CxRM_AdaptiveSubdiv_Standard`を生成する。パネルで「標準ノード」を選ぶと使われる。
+標準の`Subdivision Surface`ノードを包んだグループ`L0CxRM_AdaptiveSubdiv_Standard`を生成する。既定の細分化エンジンで、有効化したときかパネルで「標準ノード」を選んだときに使われる。
 
 - レベルは`Level`入力に書く。
 - クリースはRMと同じく、`crease_edge` / `crease_vert`属性に掛ける強度として外に出す。

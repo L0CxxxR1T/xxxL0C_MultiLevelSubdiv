@@ -10,7 +10,7 @@ LEVEL_ATTR_NAME = "subdivision_level"
 EDGE_LEVEL_ATTR_NAME = "subdivision_level_edge"
 EDGE_LEVEL_NONE = -1
 
-# 既存の RM_SubdivisionSurface ノードグループのデフォルト名
+# エンジンを「ノードグループ」へ切り替えたときに最初に選ぶグループの名前
 DEFAULT_NODE_GROUP_NAME = "RM_SubdivisionSurface"
 
 # スムーズモードの選択で「ノードグループ側の既定値をそのまま使う」ことを表す値
@@ -385,11 +385,10 @@ def _overlay_redraw_update(self, context):
 
 
 def _on_enabled_update(self, context):
-    # 有効化した時点でノードグループが未設定なら、既定のRM_SubdivisionSurfaceを自動設定する
+    # RM のノードグループが無いファイルでもすぐ使えるよう、未設定なら標準ノードを選ぶ
     if self.enabled and self.node_group is None:
-        default_group = get_default_node_group()
-        if default_group is not None:
-            self.node_group = default_group
+        from .standard_group import ensure_standard_node_group
+        self.node_group = ensure_standard_node_group()
     sync_node_inputs(self)
     _mark_dirty_update(self, context)
 
@@ -671,7 +670,7 @@ class L0CxRMAdaptiveSubdivSettings(bpy.types.PropertyGroup):
 
 
 def get_default_node_group():
-    """既定のRM_SubdivisionSurfaceノードグループを名前で解決する。見つからなければNone。"""
+    """エンジンが「ノードグループ」のときの既定グループを名前で解決する。見つからなければNone。"""
     return bpy.data.node_groups.get(DEFAULT_NODE_GROUP_NAME)
 
 
